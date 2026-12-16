@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-signature: "Dancing Script", cursive;
+
+  --color-dga-navy: #0F2A56;
+  --color-dga-navy-light: #1B3F7A;
+  --color-dga-gold: #B8860B;
+  --color-dga-gold-bright: #D4AF37;
+  --color-dga-green: #16794B;
+  --color-dga-red: #C81E2B;
+  --color-dga-canvas: #F4F6FA;
+  --color-dga-rail: #E8EEF7;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F4F6FA;
+    color: #0F172A;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Hide scrollbars cleanly inside sliding sidebar */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* 3D Card Flip utilities */
+.perspective-1200 {
+  perspective: 1200px;
+}
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Print optimization for Batch Card Printing */
+@media print {
+  body {
+    background: #FFFFFF !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-card-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .pvc-print-card {
+    width: 90mm !important;
+    height: 50mm !important;
+    max-width: none !important;
+  }
+}

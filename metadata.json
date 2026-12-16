@@ -1,0 +1,6 @@
+{
+  "name": "Brigada de Ação Fiscal (BAF)",
+  "description": "Plataforma institucional offline-first da Brigada de Ação Fiscal (BAF) da República da Guiné-Bissau para gestão de efetivo, emissão e verificação de cartões profissionais.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

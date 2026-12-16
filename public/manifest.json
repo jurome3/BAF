@@ -1,0 +1,39 @@
+{
+  "id": "/",
+  "name": "Brigada de Acção Fiscal (BAF) — Gestão de Cartões",
+  "short_name": "BAF Cartões",
+  "description": "Sistema institucional offline-first da Brigada de Acção Fiscal (BAF) da República da Guiné-Bissau para gestão de efetivo e cartões profissionais.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F4F6FA",
+  "theme_color": "#F4F6FA",
+  "lang": "pt-GW",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
