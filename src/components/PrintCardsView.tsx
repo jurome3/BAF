@@ -106,7 +106,7 @@ export const PrintCardsView: React.FC<PrintCardsViewProps> = ({
   };
 
   return (
-    <section className="max-w-7xl mx-auto space-y-5">
+    <section className="max-w-7xl mx-auto space-y-5 print:max-w-none print:m-0 print:p-0 print:space-y-0">
       {/* Control Toolbar (hidden on print when PrintStudio modal is open) */}
       <div
         className={`${

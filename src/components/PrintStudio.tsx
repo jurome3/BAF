@@ -509,7 +509,7 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Estúdio de Impressão CR-80"
-      className="fixed inset-0 z-[100] bg-indigo-950/95 backdrop-blur-md flex flex-col lg:flex-row h-[100dvh] overflow-hidden print:static print:inset-auto print:h-auto print:bg-white print:backdrop-blur-none print:overflow-visible"
+      className="fixed inset-0 z-[100] bg-indigo-950/95 backdrop-blur-md flex flex-col lg:flex-row h-[100dvh] overflow-hidden print:block print:static print:inset-auto print:h-auto print:bg-white print:backdrop-blur-none print:overflow-visible"
     >
       {/* MOBILE COMPACT TOP HEADER (< lg, h-12) */}
       <header className="no-print lg:hidden h-12 shrink-0 px-2 border-b border-indigo-800/70 bg-indigo-950/90 text-white flex items-center justify-between gap-2">
@@ -709,15 +709,6 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
 
           <button
             type="button"
-            onClick={handleOpenDedicatedPrintView}
-            className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-950 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
-          >
-            <ExternalLink className="w-4 h-4" />
-            <span>Rota Dedicada (/print)</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onClose}
             className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
           >
@@ -869,27 +860,16 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
               </div>
             </div>
 
-            {/* Mobile CR-80 PDF Fallback & Dedicated Print Route */}
-            <div className="grid grid-cols-1 gap-2">
-              <button
-                type="button"
-                disabled={exportingPdf}
-                onClick={() => void handleExportPdf()}
-                className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-950 text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-              >
-                <FileDown className="w-4 h-4 text-emerald-700" />
-                <span>{exportingPdf ? 'A gerar PDF CR-80...' : 'Descarregar PDF CR-80 (USB)'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleOpenDedicatedPrintView}
-                className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-950 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <ExternalLink className="w-4 h-4" />
-                <span>Abrir Rota Dedicada (/print)</span>
-              </button>
-            </div>
+            {/* Mobile CR-80 PDF Download */}
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={() => void handleExportPdf()}
+              className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-950 text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+            >
+              <FileDown className="w-4 h-4 text-emerald-700" />
+              <span>{exportingPdf ? 'A gerar PDF CR-80...' : 'Descarregar PDF CR-80 (USB)'}</span>
+            </button>
 
             {statusMessage && (
               <div
