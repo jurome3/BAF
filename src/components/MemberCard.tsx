@@ -200,6 +200,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
     pageBreakInside: 'avoid',
     WebkitTextSizeAdjust: '100%',
     textSizeAdjust: '100%',
+    textRendering: 'geometricPrecision',
     isolation: 'isolate',
   };
 
@@ -216,16 +217,23 @@ export const MemberCard: React.FC<MemberCardProps> = ({
       style={{
         ...cardFaceBaseStyle,
         backgroundColor: '#FFFFFF',
-        backgroundImage: config.frontBg ? `url("${config.frontBg}")` : undefined,
-        backgroundSize: '100% 100%',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
         ...(withPageBreakAfter ? { breakAfter: 'page', pageBreakAfter: 'always' } : {}),
       }}
       className={`cr80-card-face print-card-break relative overflow-hidden bg-white select-none shadow-lg border border-slate-300/80 print:rounded-none print:shadow-none print:border-0 ${
         withPageBreakAfter ? 'cr80-page-break' : ''
       }`}
     >
+      {/* Layer 1: Foreground <img> so browser print always renders background waves at full clarity */}
+      {config.frontBg && (
+        <img
+          src={config.frontBg}
+          alt=""
+          aria-hidden="true"
+          style={{ objectFit: 'fill', objectPosition: 'center', opacity: CARD_LAYER_OPACITY.waves }}
+          className="pointer-events-none absolute inset-0 w-full h-full z-0 contrast-[1.12] saturate-[1.18]"
+        />
+      )}
+
       {/* Layer 2: Guilloché Rosette + Central BAF Watermark */}
       {config.showOfficialOverlay && (
         <>
@@ -234,13 +242,13 @@ export const MemberCard: React.FC<MemberCardProps> = ({
             alt=""
             aria-hidden="true"
             style={{ opacity: CARD_LAYER_OPACITY.rosette }}
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center z-0 contrast-115 saturate-125"
           />
           <div
             aria-hidden="true"
             style={{
-              color: '#B59E6B',
-              opacity: 0.27 * CARD_LAYER_OPACITY.waves,
+              color: '#9A7D43',
+              opacity: 0.45,
             }}
             className="pointer-events-none select-none absolute left-[49.8%] top-[54.2%] -translate-x-1/2 -translate-y-1/2 z-0 font-display font-black tracking-[0.02em] text-[13.7px] leading-none"
           >
@@ -376,10 +384,10 @@ export const MemberCard: React.FC<MemberCardProps> = ({
         {/* 4. Bilingual Document Title */}
         {config.showOfficialOverlay && (
           <div className="pointer-events-none absolute left-[14.3px] top-[54.5px] leading-none">
-            <p className="font-display text-[8px] font-extrabold tracking-[-0.01em] text-[#0B1324] uppercase whitespace-nowrap">
+            <p className="font-display text-[8px] font-extrabold tracking-[-0.01em] text-black uppercase whitespace-nowrap">
               BILHETE DE IDENTIDADE PROFISSIONAL
             </p>
-            <p className="font-display text-[5.48px] font-extrabold tracking-[0.01em] text-[#0F172A] uppercase mt-[0.8px]">
+            <p className="font-display text-[5.48px] font-extrabold tracking-[0.01em] text-black uppercase mt-[0.8px]">
               PROFESSIONAL IDENTITY CARD
             </p>
           </div>
@@ -393,7 +401,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               left: `${el.idNumber.left}px`,
               top: `${el.idNumber.top}px`,
               width: el.idNumber.width ? `${el.idNumber.width}px` : undefined,
-              color: el.idNumber.color,
+              color: el.idNumber.color || '#000000',
             }}
             className={`absolute flex items-baseline justify-end gap-[2.3px] leading-none ${getEditableClass(
               'idNumber'
@@ -407,7 +415,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
                 fontFamily: CARD_FONT_STACKS[el.idNumber.fontFamily],
                 fontSize: `${el.idNumber.fontSize || 7.0}px`,
               }}
-              className="font-extrabold border-b-[0.55px] border-current pb-[0.4px] px-[0.8px] leading-none tabular-nums whitespace-nowrap"
+              className="font-extrabold border-b-[0.65px] border-black pb-[0.4px] px-[0.8px] leading-none tabular-nums whitespace-nowrap"
             >
               {member.idNumber}
             </span>
@@ -458,7 +466,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               {config.showOfficialOverlay && (
                 <div
                   style={{ opacity: CARD_LAYER_OPACITY.photoSeal }}
-                  className="pointer-events-none absolute -bottom-[11%] -left-[24%] w-[124%] aspect-[286/289] brightness-110 contrast-105 z-10"
+                  className="pointer-events-none absolute -bottom-[11%] -left-[24%] w-[124%] aspect-[286/289] contrast-115 saturate-125 z-10"
                   aria-hidden="true"
                 >
                   <img
@@ -481,7 +489,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
                     <text
                       fill={`url(#${sealGradId})`}
                       stroke="#3C2D22"
-                      strokeWidth="0.45"
+                      strokeWidth="0.65"
                       paintOrder="stroke fill"
                       fontSize="12.2"
                       fontWeight="800"
@@ -498,10 +506,10 @@ export const MemberCard: React.FC<MemberCardProps> = ({
                       textAnchor="middle"
                       dominantBaseline="middle"
                       fill={`url(#${sealGradId})`}
-                      fillOpacity="0.62"
+                      fillOpacity="0.82"
                       stroke="#3C2D22"
-                      strokeWidth="0.7"
-                      strokeOpacity="0.48"
+                      strokeWidth="0.85"
+                      strokeOpacity="0.72"
                       paintOrder="stroke fill"
                       fontSize="36"
                       fontWeight="900"
@@ -517,7 +525,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
 
             {member.agentCode && (
               <div className="pointer-events-none mt-[2.6px] text-center leading-none">
-                <p className="text-[3.75px] font-semibold text-[#1E293B] tracking-[0.01em]">
+                <p className="text-[3.85px] font-bold text-black tracking-[0.01em]">
                   Código/Code
                 </p>
                 <p className="font-mono text-[5.6px] font-extrabold tracking-[0.06em] text-[#C81E2B] mt-[0.65px]">
@@ -537,17 +545,17 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               top: `${el.fullName.top}px`,
               width: el.fullName.width ? `${el.fullName.width}px` : undefined,
             }}
-            className={`absolute border-b-[0.45px] border-slate-500/70 pb-[0.75px] ${getEditableClass(
+            className={`absolute border-b-[0.55px] border-black/75 pb-[0.75px] ${getEditableClass(
               'fullName'
             )}`}
           >
-            <p className="text-[3.98px] font-medium text-[#1E293B] uppercase leading-tight">
+            <p className="text-[4.05px] font-semibold text-black uppercase leading-tight">
               NOME / NAME:
             </p>
             <p
               style={{
                 fontFamily: CARD_FONT_STACKS[el.fullName.fontFamily],
-                fontSize: `${el.fullName.fontSize || 5.15}px`,
+                fontSize: `${el.fullName.fontSize || 5.2}px`,
                 color: el.fullName.color,
               }}
               className="font-extrabold uppercase leading-tight truncate mt-[0.3px]"
@@ -566,17 +574,17 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               top: `${el.category.top}px`,
               width: el.category.width ? `${el.category.width}px` : undefined,
             }}
-            className={`absolute border-b-[0.45px] border-slate-500/70 pb-[0.75px] ${getEditableClass(
+            className={`absolute border-b-[0.55px] border-black/75 pb-[0.75px] ${getEditableClass(
               'category'
             )}`}
           >
-            <p className="text-[3.98px] font-medium text-[#1E293B] uppercase leading-tight">
+            <p className="text-[4.05px] font-semibold text-black uppercase leading-tight">
               CATEGORIA / CATEGORY:
             </p>
             <p
               style={{
                 fontFamily: CARD_FONT_STACKS[el.category.fontFamily],
-                fontSize: `${el.category.fontSize || 5.15}px`,
+                fontSize: `${el.category.fontSize || 5.2}px`,
                 color: el.category.color,
               }}
               className="font-extrabold uppercase leading-tight truncate mt-[0.3px]"
@@ -595,17 +603,17 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               top: `${el.rankTitle.top}px`,
               width: el.rankTitle.width ? `${el.rankTitle.width}px` : undefined,
             }}
-            className={`absolute border-b-[0.45px] border-slate-500/70 pb-[0.75px] ${getEditableClass(
+            className={`absolute border-b-[0.55px] border-black/75 pb-[0.75px] ${getEditableClass(
               'rankTitle'
             )}`}
           >
-            <p className="text-[3.98px] font-medium text-[#1E293B] uppercase leading-tight">
+            <p className="text-[4.05px] font-semibold text-black uppercase leading-tight">
               FUNÇÃO / FUNCTION:
             </p>
             <p
               style={{
                 fontFamily: CARD_FONT_STACKS[el.rankTitle.fontFamily],
-                fontSize: `${el.rankTitle.fontSize || 5.15}px`,
+                fontSize: `${el.rankTitle.fontSize || 5.2}px`,
                 color: el.rankTitle.color,
               }}
               className="font-extrabold uppercase leading-tight truncate mt-[0.3px]"
@@ -628,13 +636,13 @@ export const MemberCard: React.FC<MemberCardProps> = ({
           >
             <div className="grid grid-cols-2 gap-[6.5px]">
               <div>
-                <p className="text-[3.98px] font-medium uppercase text-[#1E293B] leading-tight whitespace-nowrap">
+                <p className="text-[4.05px] font-semibold uppercase text-black leading-tight whitespace-nowrap">
                   DATA DE EMISSÃO / DATE OF ISSUE:
                 </p>
                 <p
                   style={{
                     fontFamily: CARD_FONT_STACKS[el.validity.fontFamily],
-                    fontSize: `${el.validity.fontSize || 5.15}px`,
+                    fontSize: `${el.validity.fontSize || 5.2}px`,
                     color: el.validity.color,
                   }}
                   className="font-extrabold tabular-nums leading-tight mt-[0.3px]"
@@ -643,13 +651,13 @@ export const MemberCard: React.FC<MemberCardProps> = ({
                 </p>
               </div>
               <div>
-                <p className="text-[3.98px] font-medium uppercase text-[#1E293B] leading-tight whitespace-nowrap">
+                <p className="text-[4.05px] font-semibold uppercase text-black leading-tight whitespace-nowrap">
                   VÁLIDO ATÉ / VALID UNTIL:
                 </p>
                 <p
                   style={{
                     fontFamily: CARD_FONT_STACKS[el.validity.fontFamily],
-                    fontSize: `${el.validity.fontSize || 5.15}px`,
+                    fontSize: `${el.validity.fontSize || 5.2}px`,
                     color: el.validity.color,
                   }}
                   className="font-extrabold tabular-nums leading-tight mt-[0.3px]"
@@ -659,30 +667,30 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               </div>
             </div>
 
-            <div className="rounded-[3px] border-[0.5px] border-slate-500/75 bg-white/15 px-[3.8px] py-[1.4px]">
+            <div className="rounded-[3px] border-[0.55px] border-black/70 bg-white/30 px-[3.8px] py-[1.4px]">
               <div className="grid grid-cols-2 gap-[6.5px]">
                 <div>
-                  <p className="text-[3.98px] font-medium uppercase text-[#1E293B] leading-tight">
+                  <p className="text-[4.05px] font-semibold uppercase text-black leading-tight">
                     BI Nº / ID NO.:
                   </p>
-                  <p className="font-display text-[5.15px] font-extrabold text-[#0B1324] tabular-nums leading-tight mt-[0.25px]">
+                  <p className="font-display text-[5.2px] font-extrabold text-black tabular-nums leading-tight mt-[0.25px]">
                     {member.biNumber || '—'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[3.98px] font-medium uppercase text-[#1E293B] leading-tight whitespace-nowrap">
+                  <p className="text-[4.05px] font-semibold uppercase text-black leading-tight whitespace-nowrap">
                     EMISSÃO DO BI / DATE OF ISSUE:
                   </p>
-                  <p className="font-display text-[5.15px] font-extrabold text-[#0B1324] tabular-nums leading-tight mt-[0.25px]">
+                  <p className="font-display text-[5.2px] font-extrabold text-black tabular-nums leading-tight mt-[0.25px]">
                     {member.biIssueDate || '—'}
                   </p>
                 </div>
               </div>
               <div className="mt-[0.9px] leading-[1.15]">
-                <p className="text-[3.65px] font-semibold text-[#0B1324] uppercase tracking-[-0.01em]">
+                <p className="text-[3.7px] font-bold text-black uppercase tracking-[-0.01em]">
                   ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU
                 </p>
-                <p className="text-[3.13px] font-medium text-[#1E293B] uppercase">
+                <p className="text-[3.2px] font-semibold text-black uppercase">
                   CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU
                 </p>
               </div>
@@ -704,10 +712,10 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               'holderSignature'
             )}`}
           >
-            <p className="text-[3.3px] font-medium uppercase text-[#1E293B] leading-tight text-center whitespace-nowrap">
+            <p className="text-[3.35px] font-semibold uppercase text-black leading-tight text-center whitespace-nowrap">
               ASSINATURA DO TITULAR / HOLDER&apos;S SIGNATURE:
             </p>
-            <div className="flex-1 border-b-[0.5px] border-slate-600/75 flex items-end justify-center pb-[0.3px] overflow-visible bg-transparent">
+            <div className="flex-1 border-b-[0.55px] border-black/80 flex items-end justify-center pb-[0.3px] overflow-visible bg-transparent">
               {trimmedHolderSig ? (
                 <img
                   src={trimmedHolderSig}
@@ -744,10 +752,10 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               'presidentSignature'
             )}`}
           >
-            <p className="text-[3.2px] font-medium uppercase text-[#1E293B] leading-tight text-center whitespace-nowrap">
+            <p className="text-[3.25px] font-semibold uppercase text-black leading-tight text-center whitespace-nowrap">
               ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:
             </p>
-            <div className="relative flex-1 border-b-[0.5px] border-slate-600/75 flex items-end justify-center pb-[0.5px] overflow-visible bg-transparent">
+            <div className="relative flex-1 border-b-[0.55px] border-black/80 flex items-end justify-center pb-[0.5px] overflow-visible bg-transparent">
               {config.presidentSignatureUrl ? (
                 <img
                   src={config.presidentSignatureUrl}
@@ -797,7 +805,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               value={verifyUrl}
               size={Math.max(20, el.qrCode.width || 28)}
               bgColor="transparent"
-              fgColor={el.qrCode.color || '#0B1324'}
+              fgColor={el.qrCode.color || '#000000'}
               level="M"
               style={{ width: '100%', height: '100%' }}
             />
@@ -826,13 +834,19 @@ export const MemberCard: React.FC<MemberCardProps> = ({
       style={{
         ...cardFaceBaseStyle,
         backgroundColor: '#FFFFFF',
-        backgroundImage: config.backBg ? `url("${config.backBg}")` : undefined,
-        backgroundSize: '100% 100%',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
       }}
       className="cr80-card-face print-card-break relative overflow-hidden bg-white select-none shadow-lg border border-slate-300/80 print:rounded-none print:shadow-none print:border-0"
     >
+      {config.backBg && (
+        <img
+          src={config.backBg}
+          alt=""
+          aria-hidden="true"
+          style={{ objectFit: 'fill', objectPosition: 'center', opacity: CARD_LAYER_OPACITY.waves }}
+          className="pointer-events-none absolute inset-0 w-full h-full z-0 contrast-[1.12] saturate-[1.18]"
+        />
+      )}
+
       {config.showOfficialOverlay && (
         <>
           <img
@@ -840,13 +854,13 @@ export const MemberCard: React.FC<MemberCardProps> = ({
             alt=""
             aria-hidden="true"
             style={{ opacity: CARD_LAYER_OPACITY.rosette }}
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center z-0 contrast-115 saturate-125"
           />
           <div
             aria-hidden="true"
             style={{
-              color: '#B59E6B',
-              opacity: 0.27 * CARD_LAYER_OPACITY.waves,
+              color: '#9A7D43',
+              opacity: 0.45,
             }}
             className="pointer-events-none select-none absolute left-[49.8%] top-[54.2%] -translate-x-1/2 -translate-y-1/2 z-0 font-display font-black tracking-[0.02em] text-[13.7px] leading-none"
           >
@@ -907,40 +921,40 @@ export const MemberCard: React.FC<MemberCardProps> = ({
           </p>
         </div>
 
-        {/* Prerogatives & Duties Content */}
-        <div className="absolute top-[25.0%] bottom-[2.9%] left-[7.5px] right-[7.5px] flex flex-col justify-center overflow-hidden text-[#050C1A]">
+        {/* Prerogatives & Duties Content (Pure #000000 K-Resin Black + Clear Background Seals) */}
+        <div className="absolute top-[24.8%] bottom-[2.7%] left-[7px] right-[7px] flex flex-col justify-center overflow-hidden text-black">
           <div className="text-justify">
-            <p className="text-[4.43px] italic font-extrabold text-[#020617] leading-[1.2] mb-[1.35px] text-justify">
+            <p className="text-[4.65px] italic font-extrabold text-black leading-[1.18] mb-[1.3px] text-justify">
               O Agente portador deste bilhete de identidade goza das seguintes prerrogativas:
             </p>
-            <div className="space-y-[1.2px] text-[4.55px] font-medium leading-[1.21] text-[#050C1A] text-justify">
+            <div className="space-y-[1.1px] text-[4.8px] font-semibold leading-[1.18] text-black text-justify">
               <p>
-                <strong className="font-extrabold">1º</strong> - É dispensado de licença de uso e
+                <strong className="font-black">1º</strong> - É dispensado de licença de uso e
                 porte de arma e não é responsável pelas consequências que resultem de uso legítimo
                 que fizer dela, em protecção dos interesses da fazenda nacional ou em defesa própria
                 no exercício das suas funções.
               </p>
               <p>
-                <strong className="font-extrabold">2º</strong> - Pode prender em flagrante delito,
+                <strong className="font-black">2º</strong> - Pode prender em flagrante delito,
                 tanto os indivíduos que o ultragem no exercício das suas funções como os
                 delinquentes que devem legalmente ser capturados por tactos puníveis pelas leis
                 fiscais, conduzindo-os imediatamente à presença da respectiva autoridade aduaneira
                 ou fiscal.
               </p>
               <p>
-                <strong className="font-extrabold">3º</strong> - Pode proceder a varejos, buscas ou
+                <strong className="font-black">3º</strong> - Pode proceder a varejos, buscas ou
                 apreensões em qualquer meio de transporte ou em estabelecimento, armazém ou loja,
                 casa de habitações ou recinto fechado, por bem fundada suspeita de infracção fiscal,
                 ou para pressão dos infractores, para impedir que este ou seus cúmplices façam
                 desaparecer os vestígios de infracção.
               </p>
               <p>
-                <strong className="font-extrabold">4º</strong> - Tem o direito de interrogar as
+                <strong className="font-black">4º</strong> - Tem o direito de interrogar as
                 pessoas que dentro se tornem suspeitas de qualquer infracção fiscal, e de sujeitar a
                 exame as pessoas e as mercadorias ou meios de transporte que as acompanhem.
               </p>
               <p>
-                <strong className="font-extrabold">5º</strong> - Pode quando encontrar alguma pessoa
+                <strong className="font-black">5º</strong> - Pode quando encontrar alguma pessoa
                 em flagrante delito de qualquer infracção fiscal, proceder à sua imediata detenção e
                 apreensão de todas as armas ou instrumentos que tenham servido à prática de
                 infracção e todas as mercadorias e respectivos meios de transporte. Pode também deter
@@ -950,14 +964,14 @@ export const MemberCard: React.FC<MemberCardProps> = ({
                 competente auto de notícia.
               </p>
               <p>
-                <strong className="font-extrabold">6º</strong> - Para efeito da obrigação geral da
+                <strong className="font-black">6º</strong> - Para efeito da obrigação geral da
                 fiscalização e para cumprimentos de deveres e exercício de direito os agentes da
                 Guarda-Fiscal, consideram-se como estando permanentemente no exercício das suas
                 funções e terão franca entrada em qualquer recinto fechado de qualquer natureza ou
                 com excesso efectivo por dinheiro.
               </p>
             </div>
-            <p className="mt-[1.45px] text-[4.55px] italic font-extrabold leading-[1.21] text-[#020617] text-justify">
+            <p className="mt-[1.3px] text-[4.75px] italic font-extrabold leading-[1.18] text-black text-justify">
               As diversas autoridades civis ou militares prestarão todos os esclarecimentos e
               auxílio que por ele for requisitado a bem do serviço público e para perfeito
               desempenho das suas funções.

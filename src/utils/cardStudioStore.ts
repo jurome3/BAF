@@ -14,7 +14,7 @@ import {
   getAgentPatente,
 } from './offlineStore';
 
-const STUDIO_CONFIG_KEY = 'baf_card_studio_config_v2';
+const STUDIO_CONFIG_KEY = 'baf_card_studio_config_v3';
 const CUSTOM_PRINTERS_KEY = 'baf_custom_printers_v1';
 
 export const PRINTER_OPTIONS: PrinterOption[] = [
@@ -131,7 +131,7 @@ export function createDefaultCardStudioConfig(): CardStudioConfig {
         width: 59.7,
         height: 71.6,
         fontFamily: 'sans',
-        color: '#0B1324',
+        color: '#000000',
       },
       idNumber: {
         left: 186,
@@ -139,39 +139,39 @@ export function createDefaultCardStudioConfig(): CardStudioConfig {
         width: 118,
         fontSize: 7.0,
         fontFamily: 'display',
-        color: '#0B1324',
+        color: '#000000',
       },
       fullName: {
         left: 80.8,
         top: 72.5,
         width: 230.8,
-        fontSize: 5.15,
+        fontSize: 5.2,
         fontFamily: 'display',
-        color: '#0B1324',
+        color: '#000000',
       },
       category: {
         left: 80.8,
         top: 88.5,
         width: 230.8,
-        fontSize: 5.15,
+        fontSize: 5.2,
         fontFamily: 'display',
-        color: '#0B1324',
+        color: '#000000',
       },
       rankTitle: {
         left: 80.8,
         top: 104.5,
         width: 230.8,
-        fontSize: 5.15,
+        fontSize: 5.2,
         fontFamily: 'display',
-        color: '#0B1324',
+        color: '#000000',
       },
       validity: {
         left: 80.8,
         top: 120.5,
         width: 230.8,
-        fontSize: 5.15,
+        fontSize: 5.2,
         fontFamily: 'display',
-        color: '#0B1324',
+        color: '#000000',
       },
       qrCode: {
         left: 285,
@@ -179,7 +179,7 @@ export function createDefaultCardStudioConfig(): CardStudioConfig {
         width: 28,
         height: 28,
         fontFamily: 'mono',
-        color: '#0B1324',
+        color: '#000000',
       },
       holderSignature: {
         left: 14.3,

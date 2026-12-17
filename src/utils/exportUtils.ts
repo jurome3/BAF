@@ -368,17 +368,19 @@ export async function renderOfficialCardToCanvas(
 ): Promise<HTMLCanvasElement> {
   const W = 1170;
   const H = 650;
+  const DPI_SCALE = 2;
   const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = W * DPI_SCALE;
+  canvas.height = H * DPI_SCALE;
   const ctx = canvas.getContext('2d')!;
+  ctx.scale(DPI_SCALE, DPI_SCALE);
 
   const verifyUrl = `${window.location.origin}/?verify=${encodeURIComponent(agent.id)}`;
   const QRCode = await import('qrcode');
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-    width: 240,
+    width: 360,
     margin: 0,
-    color: { dark: '#0B1324', light: '#00000000' },
+    color: { dark: '#000000', light: '#00000000' },
   });
 
   const transparentPhotoSrc = agent.photoUrl
@@ -422,8 +424,8 @@ export async function renderOfficialCardToCanvas(
   if (side === 'back') {
     // 0. Central Guilloché Background Watermark ("BAF")
     ctx.save();
-    ctx.globalAlpha = 0.27 * CARD_LAYER_OPACITY.waves;
-    ctx.fillStyle = '#B59E6B';
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = '#9A7D43';
     ctx.font = '900 49px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -567,9 +569,9 @@ export async function renderOfficialCardToCanvas(
       bodyFontPx: number,
       dryRun = false
     ) => {
-      ctx.fillStyle = '#050C1A';
+      ctx.fillStyle = '#000000';
       const numFont = `800 ${numFontPx}px "Plus Jakarta Sans", sans-serif`;
-      const bodyFont = `500 ${bodyFontPx}px "DM Sans", sans-serif`;
+      const bodyFont = `600 ${bodyFontPx}px "DM Sans", sans-serif`;
 
       ctx.font = numFont;
       const numW = ctx.measureText(num).width;
@@ -684,7 +686,7 @@ export async function renderOfficialCardToCanvas(
       const gap = +(4.6 * scale).toFixed(1);
 
       if (!dryRun) {
-        ctx.fillStyle = '#020617';
+        ctx.fillStyle = '#000000';
         ctx.font = `italic 800 ${introPx}px "DM Sans", sans-serif`;
         ctx.fillText(
           'O Agente portador deste bilhete de identidade goza das seguintes prerrogativas:',
@@ -698,7 +700,7 @@ export async function renderOfficialCardToCanvas(
         y = drawRichClause(num, body, padX, y, maxTextW, lh, numPx, bodyPx, dryRun) + gap;
       }
 
-      ctx.fillStyle = '#020617';
+      ctx.fillStyle = '#000000';
       ctx.font = `italic 800 ${closePx}px "DM Sans", sans-serif`;
       y = drawWrappedParagraph(closingText, padX, y + Math.round(3 * scale), maxTextW, lh, dryRun);
       return y - originY;
@@ -728,8 +730,8 @@ export async function renderOfficialCardToCanvas(
   // ==================== EXACT 9:5 (1170 x 650) FRONT FACE ====================
   // 0. Central Guilloché Background Watermark ("BAF")
   ctx.save();
-  ctx.globalAlpha = 0.27 * CARD_LAYER_OPACITY.waves;
-  ctx.fillStyle = '#B59E6B';
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = '#9A7D43';
   ctx.font = '900 49px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -909,11 +911,11 @@ export async function renderOfficialCardToCanvas(
     ctx.font = `900 ${bafFontPx}px "Plus Jakarta Sans", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.globalAlpha = CARD_LAYER_OPACITY.photoSeal * 0.48;
+    ctx.globalAlpha = CARD_LAYER_OPACITY.photoSeal * 0.72;
     ctx.strokeStyle = '#3C2D22';
-    ctx.lineWidth = sealW * (0.7 / 286);
+    ctx.lineWidth = sealW * (0.85 / 286);
     ctx.strokeText('BAF', bafCx, bafCy);
-    ctx.globalAlpha = CARD_LAYER_OPACITY.photoSeal * 0.62;
+    ctx.globalAlpha = CARD_LAYER_OPACITY.photoSeal * 0.82;
     ctx.fillStyle = bafGrad;
     ctx.fillText('BAF', bafCx, bafCy);
     ctx.restore();

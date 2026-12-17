@@ -17,9 +17,9 @@ export const GB_CREST_URL = '/assets/gb-coat-of-arms.webp';
 export const COMMANDER_STAMP_URL = '/assets/commander-stamp.webp';
 
 export const CARD_LAYER_OPACITY = {
-  waves: 0.98,
-  rosette: 0.4,
-  photoSeal: 0.43,
+  waves: 1,
+  rosette: 0.65,
+  photoSeal: 0.68,
 };
 
 const GoldCrestSVG: React.FC<{ className?: string }> = ({ className = '' }) => (
