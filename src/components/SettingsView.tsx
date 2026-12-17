@@ -8,9 +8,84 @@ import {
   Smartphone,
   CheckCircle2,
   Trash2,
+  Copy,
+  Database,
 } from 'lucide-react';
 import { Agent, SyncQueueItem, UserAccount, UserRole } from '../types/dga';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+
+const SUPABASE_SETUP_SQL = `-- Brigada de Acção Fiscal (BAF) — Esquema PostgreSQL + Storage para Supabase
+CREATE TABLE IF NOT EXISTS public.app_users (
+  id TEXT PRIMARY KEY,
+  auth_uid UUID UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'USER')),
+  title TEXT NOT NULL DEFAULT 'Operador de Posto',
+  department TEXT NOT NULL DEFAULT 'DIRECAO_GERAL' CHECK (department IN ('DIRECAO_GERAL', 'FISCALIZACAO', 'FRONTEIRAS')),
+  avatar_url TEXT,
+  can_add_agents BOOLEAN NOT NULL DEFAULT FALSE,
+  can_edit_agents BOOLEAN NOT NULL DEFAULT FALSE,
+  can_delete_agents BOOLEAN NOT NULL DEFAULT FALSE,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.agents (
+  id TEXT PRIMARY KEY,
+  card_number TEXT NOT NULL UNIQUE,
+  agent_code TEXT,
+  full_name TEXT NOT NULL,
+  operational_role TEXT NOT NULL,
+  department TEXT NOT NULL CHECK (department IN ('DIRECAO_GERAL', 'FISCALIZACAO', 'FRONTEIRAS')),
+  rank_category TEXT NOT NULL,
+  rank_title TEXT NOT NULL,
+  patente TEXT,
+  blood_type TEXT NOT NULL CHECK (blood_type IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')),
+  issue_date TEXT NOT NULL,
+  valid_until TEXT,
+  bi_number TEXT,
+  bi_issue_date TEXT,
+  status TEXT NOT NULL CHECK (status IN ('ATIVO', 'RESERVA', 'FALECIDO')),
+  photo_url TEXT NOT NULL,
+  signature_url TEXT,
+  post_location TEXT NOT NULL,
+  nfc_tag_id TEXT NOT NULL,
+  access_level TEXT NOT NULL,
+  notes TEXT,
+  mission_history JSONB NOT NULL DEFAULT '[]'::jsonb,
+  documents JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.sync_logs (
+  id TEXT PRIMARY KEY,
+  action TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  actor_email TEXT,
+  payload JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.app_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sync_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "app_users_authenticated_read" ON public.app_users;
+CREATE POLICY "app_users_authenticated_read" ON public.app_users FOR SELECT TO authenticated USING (auth.uid() = auth_uid);
+
+DROP POLICY IF EXISTS "agents_authenticated_read" ON public.agents;
+CREATE POLICY "agents_authenticated_read" ON public.agents FOR SELECT TO authenticated USING (TRUE);
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('baf-media', 'baf-media', TRUE, 5242880, ARRAY['image/png', 'image/jpeg', 'image/webp'])
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "baf_media_public_read" ON storage.objects;
+CREATE POLICY "baf_media_public_read" ON storage.objects FOR SELECT TO public USING (bucket_id = 'baf-media');`;
 
 interface SettingsViewProps {
   currentUser: UserAccount;
@@ -18,6 +93,16 @@ interface SettingsViewProps {
   agents: Agent[];
   syncQueue: SyncQueueItem[];
   onUpdateUsers: (users: UserAccount[]) => void;
+  onAddCloudUser?: (payload: {
+    name: string;
+    email: string;
+    role: UserRole;
+    password?: string;
+  }) => Promise<boolean>;
+  onToggleCloudPermission?: (
+    userId: string,
+    permissions: UserAccount['permissions']
+  ) => Promise<void>;
   onImportAgents: (agents: Agent[]) => void;
   onFlushSync: () => void;
   onClearSync: () => void;
@@ -29,6 +114,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   agents,
   syncQueue,
   onUpdateUsers,
+  onAddCloudUser,
+  onToggleCloudPermission,
   onImportAgents,
   onFlushSync,
   onClearSync,
@@ -37,6 +124,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('ADMIN');
   const [feedback, setFeedback] = useState('');
   const importRef = useRef<HTMLInputElement | null>(null);
@@ -44,27 +132,52 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const canManageUsers = currentUser.role === 'SUPER_ADMIN';
   const pendingCount = syncQueue.filter((i) => !i.synced).length;
 
-  const togglePermission = (
+  const togglePermission = async (
     userId: string,
     key: keyof UserAccount['permissions']
   ) => {
     if (!canManageUsers) return;
+    const target = users.find((u) => u.id === userId);
+    if (!target) return;
+    const nextPerms = { ...target.permissions, [key]: !target.permissions[key] };
     const updated = users.map((u) =>
-      u.id === userId
-        ? { ...u, permissions: { ...u.permissions, [key]: !u.permissions[key] } }
-        : u
+      u.id === userId ? { ...u, permissions: nextPerms } : u
     );
     onUpdateUsers(updated);
+    if (onToggleCloudPermission) {
+      await onToggleCloudPermission(userId, nextPerms);
+    }
   };
 
-  const handleAddUser = (e: React.FormEvent) => {
+  const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageUsers || !newName.trim() || !newEmail.trim()) return;
+
+    const cleanName = newName.trim();
+    const cleanEmail = newEmail.trim().toLowerCase();
+    const cleanPassword = newPassword.trim();
+
+    if (onAddCloudUser) {
+      const savedInCloud = await onAddCloudUser({
+        name: cleanName,
+        email: cleanEmail,
+        role: newRole,
+        password: cleanPassword.length >= 6 ? cleanPassword : undefined,
+      });
+      if (savedInCloud) {
+        setNewName('');
+        setNewEmail('');
+        setNewPassword('');
+        setFeedback(`Utilizador ${cleanName} registado no Supabase.`);
+        return;
+      }
+    }
+
     const created: UserAccount = {
       id: `usr-${Date.now()}`,
-      name: newName.trim(),
-      email: newEmail.trim().toLowerCase(),
-      password: 'dga2026',
+      name: cleanName,
+      email: cleanEmail,
+      password: cleanPassword || 'dga2026',
       role: newRole,
       title:
         newRole === 'SUPER_ADMIN'
@@ -82,7 +195,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onUpdateUsers([...users, created]);
     setNewName('');
     setNewEmail('');
-    setFeedback(`Utilizador ${created.name} adicionado com palavra-passe inicial "dga2026".`);
+    setNewPassword('');
+    setFeedback(`Utilizador ${created.name} adicionado com sucesso.`);
+  };
+
+  const handleCopySql = async () => {
+    try {
+      await navigator.clipboard.writeText(SUPABASE_SETUP_SQL);
+      setFeedback('Script SQL do Supabase copiado para a área de transferência.');
+    } catch {
+      setFeedback('Não foi possível copiar automaticamente. Consulte o ficheiro supabase/schema.sql.');
+    }
   };
 
   const handleExportBackup = () => {
@@ -304,7 +427,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {canManageUsers && (
           <form
             onSubmit={handleAddUser}
-            className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-3"
+            className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
           >
             <input
               type="text"
@@ -320,6 +443,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
               placeholder="email@baf.gw"
+              className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-[#0F2A56] focus:outline-none"
+            />
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Senha inicial (opcional)"
               className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-[#0F2A56] focus:outline-none"
             />
             <select
@@ -340,6 +470,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </form>
         )}
+      </div>
+
+      {/* Supabase PostgreSQL + Storage Setup Script Card */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Database className="w-5 h-5 text-[#0F2A56]" />
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-900">
+                Configuração da Base de Dados Supabase (SQL & Storage)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Script oficial para criar as tabelas PostgreSQL, políticas RLS e o bucket de fotografias/assinaturas.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleCopySql()}
+            className="px-3.5 py-2 rounded-xl bg-[#0F2A56] hover:bg-[#16386F] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Copy className="w-3.5 h-3.5" />
+            <span>Copiar Script SQL</span>
+          </button>
+        </div>
+        <ol className="text-xs text-slate-600 space-y-1.5 list-decimal list-inside">
+          <li>Copie o script SQL acima e execute-o no <strong>SQL Editor</strong> do seu projeto Supabase.</li>
+          <li>Configure as chaves <strong>SUPABASE_URL</strong>, <strong>SUPABASE_ANON_KEY</strong> e <strong>SUPABASE_SERVICE_ROLE_KEY</strong> no painel <strong>Secrets</strong>.</li>
+          <li>Inicie sessão com a sua conta Supabase para sincronizar efetivos, utilizadores e imagens na nuvem.</li>
+        </ol>
       </div>
 
       {showIOSGuide && (

@@ -11,10 +11,13 @@ import {
 import { UserAccount } from '../types/dga';
 import { DGA_EMBLEM_URL } from '../data/seedAgents';
 import { GB_CREST_URL } from './OfficialDGACard';
+import { loginWithSupabase, registerWithSupabase } from '../utils/supabaseApi';
 
 interface LoginScreenProps {
   users: UserAccount[];
+  supabaseConfigured?: boolean;
   onLoginSuccess: (user: UserAccount) => void;
+  onSupabaseLoginSuccess?: (user: UserAccount, token: string) => void;
 }
 
 function getInitials(name: string): string {
@@ -27,19 +30,64 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLoginSuccess }) => {
-  const [email, setEmail] = useState(users[0]?.email || 'direcao@alfandegas.gw');
-  const [password, setPassword] = useState('dga2026');
+export const LoginScreen: React.FC<LoginScreenProps> = ({
+  users,
+  supabaseConfigured = false,
+  onLoginSuccess,
+  onSupabaseLoginSuccess,
+}) => {
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState(
+    supabaseConfigured ? '' : users[0]?.email || 'direcao@alfandegas.gw'
+  );
+  const [password, setPassword] = useState(supabaseConfigured ? '' : 'dga2026');
   const [showPassword, setShowPassword] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [forgotInfo, setForgotInfo] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     const normalizedEmail = email.trim().toLowerCase();
+
+    if (supabaseConfigured && onSupabaseLoginSuccess) {
+      setSubmitting(true);
+      try {
+        if (authMode === 'register') {
+          const result = await registerWithSupabase(fullName.trim(), normalizedEmail, password);
+          if (result.token && result.user) {
+            onSupabaseLoginSuccess(result.user, result.token);
+            return;
+          }
+          setNotice(
+            result.message ||
+              'Conta criada. Verifique o seu email no Supabase para confirmar o acesso.'
+          );
+          setAuthMode('login');
+          return;
+        }
+
+        const { token, user } = await loginWithSupabase(normalizedEmail, password);
+        onSupabaseLoginSuccess(user, token);
+        return;
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Credenciais inválidas. Verifique o email e a palavra-passe.'
+        );
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const matched = users.find(
       (u) => u.email.toLowerCase() === normalizedEmail && (u.password || 'dga2026') === password
     );
@@ -132,16 +180,53 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLoginSuccess 
           {/* Material Design 3 Elevated Surface Card */}
           <div className="bg-white rounded-[28px] border border-slate-200/80 shadow-[0_14px_38px_-14px_rgba(15,42,86,0.14)] p-6 sm:p-8">
             {/* M3 Header Row */}
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-xl bg-[#E8F0FE] text-[#1A56DB] flex items-center justify-center shrink-0">
-                <Lock className="w-4.5 h-4.5" />
+            <div className="flex items-center justify-between gap-3 mb-6">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#E8F0FE] text-[#1A56DB] flex items-center justify-center shrink-0">
+                  <Lock className="w-4.5 h-4.5" />
+                </div>
+                <h2 className="font-display text-lg font-bold text-[#0F2A56]">
+                  {supabaseConfigured && authMode === 'register'
+                    ? 'Criar Conta'
+                    : 'Iniciar Sessão'}
+                </h2>
               </div>
-              <h2 className="font-display text-lg font-bold text-[#0F2A56]">
-                Iniciar Sessão
-              </h2>
+              {supabaseConfigured && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setNotice('');
+                    setAuthMode((prev) => (prev === 'login' ? 'register' : 'login'));
+                  }}
+                  className="text-xs font-semibold text-[#1A56DB] hover:underline cursor-pointer"
+                >
+                  {authMode === 'login' ? 'Criar conta' : 'Já tenho conta'}
+                </button>
+              )}
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              {supabaseConfigured && authMode === 'register' && (
+                <div>
+                  <label
+                    htmlFor="register-name"
+                    className="block text-xs font-medium text-[#49454F] mb-1.5"
+                  >
+                    Nome Completo
+                  </label>
+                  <input
+                    id="register-name"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Ex.: Insp. Julinho Mesquita"
+                    className="w-full h-[50px] px-3.5 rounded-[12px] border border-[#79747E]/65 focus:border-2 focus:border-[#1A56DB] bg-white text-[15px] text-[#1C1B1F] focus:outline-none"
+                  />
+                </div>
+              )}
+
               {/* M3 Outlined TextField: Email Institucional */}
               <div className="relative">
                 <label
@@ -215,6 +300,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLoginSuccess 
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
                       required
+                      minLength={supabaseConfigured && authMode === 'register' ? 6 : undefined}
                       value={password}
                       onFocus={() => setPasswordFocused(true)}
                       onBlur={() => setPasswordFocused(false)}
@@ -255,6 +341,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLoginSuccess 
                 )}
               </div>
 
+              {notice && (
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-800 font-medium">
+                  {notice}
+                </div>
+              )}
+
               {error && (
                 <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700 font-medium">
                   {error}
@@ -264,10 +356,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLoginSuccess 
               {/* M3 Filled Pill Primary Button */}
               <button
                 type="submit"
-                className="w-full h-12 rounded-full bg-[#071D41] hover:bg-[#0F2A56] active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2.5 transition shadow-sm cursor-pointer"
+                disabled={submitting}
+                className="w-full h-12 rounded-full bg-[#071D41] hover:bg-[#0F2A56] disabled:opacity-60 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2.5 transition shadow-sm cursor-pointer"
               >
                 <KeyRound className="w-4 h-4" />
-                <span>Entrar no Sistema</span>
+                <span>
+                  {submitting
+                    ? 'A autenticar...'
+                    : supabaseConfigured && authMode === 'register'
+                    ? 'Criar Conta no Supabase'
+                    : 'Entrar no Sistema'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>

@@ -1,5 +1,6 @@
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
-import { Agent, AppView, SyncQueueItem, UserAccount } from './types/dga';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Agent, AppView, SyncQueueItem, UserAccount, UserRole } from './types/dga';
+import { SEED_AGENTS } from './data/seedAgents';
 import {
   clearSyncQueue,
   enqueueSyncAction,
@@ -13,6 +14,17 @@ import {
   saveSessionUser,
   saveUsers,
 } from './utils/offlineStore';
+import {
+  checkSupabaseConfigured,
+  createCloudUser,
+  deleteCloudAgent,
+  fetchCloudAgents,
+  fetchCloudUsers,
+  fetchPublicVerificationAgent,
+  importCloudAgents,
+  saveCloudAgent,
+  updateCloudUserPermissions,
+} from './utils/supabaseApi';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { LoginScreen } from './components/LoginScreen';
 import { Sidebar } from './components/Sidebar';
@@ -59,13 +71,18 @@ export default function App() {
   const [agents, setAgents] = useState<Agent[]>(() => loadAgentsInstant());
   const [users, setUsers] = useState<UserAccount[]>(() => loadUsersInstant());
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => loadSessionUser());
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [supabaseConfigured, setSupabaseConfigured] = useState(false);
   const [syncQueue, setSyncQueue] = useState<SyncQueueItem[]>(() => loadSyncQueue());
+  const initialCloudSeededRef = useRef(false);
+  const explicitOfflineRef = useRef(false);
 
   // Public verification query (?verify=ID)
   const [publicVerifyId, setPublicVerifyId] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     return new URLSearchParams(window.location.search).get('verify');
   });
+  const [cloudVerifyAgent, setCloudVerifyAgent] = useState<Agent | null>(null);
 
   // Navigation state with Hover-to-Open & Click-to-Pin
   const [pinnedView, setPinnedView] = useState<AppView>('dashboard');
@@ -92,8 +109,21 @@ export default function App() {
     }, 3200);
   };
 
-  // Reconcile IndexedDB full data (e.g. high-res local base64 portraits) after instant boot
+  // Detect Supabase server availability + reconcile IndexedDB full data after instant boot
   useEffect(() => {
+    void checkSupabaseConfigured().then((configured) => {
+      setSupabaseConfigured(configured);
+      if (configured && !explicitOfflineRef.current) {
+        setAuthToken((currentToken) => {
+          if (!currentToken) {
+            setCurrentUser(null);
+            saveSessionUser(null);
+          }
+          return currentToken;
+        });
+      }
+    });
+
     void hydrateAgentsFromIDB().then((fromIdb) => {
       if (fromIdb && fromIdb.length > 0) {
         setAgents(fromIdb);
@@ -118,25 +148,79 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // Load public QR verification from Supabase if not present locally
+  useEffect(() => {
+    if (!publicVerifyId) {
+      setCloudVerifyAgent(null);
+      return;
+    }
+    const localMatch = agents.find(
+      (a) =>
+        a.id === publicVerifyId ||
+        a.cardNumber.toLowerCase() === publicVerifyId.toLowerCase()
+    );
+    if (!localMatch) {
+      void fetchPublicVerificationAgent(publicVerifyId).then((found) => {
+        if (found) setCloudVerifyAgent(found);
+      });
+    }
+  }, [publicVerifyId, agents]);
+
+  const syncWithCloud = async (token: string, user: UserAccount) => {
+    try {
+      let cloudAgents = await fetchCloudAgents(token);
+      if (cloudAgents.length === 0 && user.permissions.canAddAgents && !initialCloudSeededRef.current) {
+        initialCloudSeededRef.current = true;
+        const seedSource = agents.length > 0 ? agents : SEED_AGENTS;
+        cloudAgents = await importCloudAgents(token, seedSource);
+      }
+      if (cloudAgents.length > 0) {
+        setAgents(cloudAgents);
+        saveAgents(cloudAgents);
+      }
+
+      const cloudUsers = await fetchCloudUsers(token);
+      if (cloudUsers.length > 0) {
+        setUsers(cloudUsers);
+        saveUsers(cloudUsers);
+      }
+    } catch {
+      // Keep local offline cache if Supabase tables are not initialized yet
+    }
+  };
+
   // Auto-flush offline sync queue when connection returns
   useEffect(() => {
-    const handleOnline = () => {
-      const pending = loadSyncQueue().some((i) => !i.synced);
-      if (pending) {
-        setSyncQueue(flushSyncQueue());
-        showToast('Ligação restabelecida — alterações sincronizadas.');
+    const handleOnline = async () => {
+      const pending = loadSyncQueue().filter((i) => !i.synced);
+      if (pending.length === 0) return;
+
+      if (authToken) {
+        for (const item of pending) {
+          try {
+            if ((item.action === 'CREATE_AGENT' || item.action === 'UPDATE_AGENT') && item.payload) {
+              await saveCloudAgent(authToken, item.payload as Agent);
+            } else if (item.action === 'DELETE_AGENT') {
+              await deleteCloudAgent(authToken, item.entityId);
+            }
+          } catch {
+            // continue flushing remaining items
+          }
+        }
       }
+      setSyncQueue(flushSyncQueue());
+      showToast('Ligação restabelecida — alterações sincronizadas.');
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, []);
+  }, [authToken]);
 
   const selectedAgent = useMemo(
     () => agents.find((a) => a.id === selectedAgentId) || null,
     [agents, selectedAgentId]
   );
 
-  // CRUD handlers (Optimistic UI + Offline Sync Queue)
+  // CRUD handlers (Optimistic UI + Supabase Cloud Sync + Offline Queue)
   const handleSaveAgent = (saved: Agent) => {
     const exists = agents.some((a) => a.id === saved.id);
     const updated = exists
@@ -145,23 +229,45 @@ export default function App() {
 
     setAgents(updated);
     saveAgents(updated);
-    setSyncQueue(enqueueSyncAction(exists ? 'UPDATE_AGENT' : 'CREATE_AGENT', saved.id, saved));
 
     setEditingAgent(null);
     setSelectedAgentId(saved.id);
     setPinnedView('agent_detail');
     showToast(exists ? 'Dossier do agente atualizado.' : 'Novo agente registado com sucesso.');
+
+    if (authToken) {
+      void saveCloudAgent(authToken, saved)
+        .then((cloudSaved) => {
+          setAgents((prev) => {
+            const next = prev.map((a) => (a.id === cloudSaved.id ? cloudSaved : a));
+            saveAgents(next);
+            return next;
+          });
+        })
+        .catch(() => {
+          setSyncQueue(enqueueSyncAction(exists ? 'UPDATE_AGENT' : 'CREATE_AGENT', saved.id, saved));
+        });
+    } else {
+      setSyncQueue(enqueueSyncAction(exists ? 'UPDATE_AGENT' : 'CREATE_AGENT', saved.id, saved));
+    }
   };
 
   const handleDeleteAgent = (agent: Agent) => {
     const updated = agents.filter((a) => a.id !== agent.id);
     setAgents(updated);
     saveAgents(updated);
-    setSyncQueue(enqueueSyncAction('DELETE_AGENT', agent.id));
 
     setSelectedAgentId(null);
     setPinnedView('agents');
     showToast(`Registo ${agent.cardNumber} eliminado.`);
+
+    if (authToken) {
+      void deleteCloudAgent(authToken, agent.id).catch(() => {
+        setSyncQueue(enqueueSyncAction('DELETE_AGENT', agent.id));
+      });
+    } else {
+      setSyncQueue(enqueueSyncAction('DELETE_AGENT', agent.id));
+    }
   };
 
   const handleUpdateUsers = (nextUsers: UserAccount[]) => {
@@ -177,18 +283,66 @@ export default function App() {
     setSyncQueue(enqueueSyncAction('UPDATE_USER', 'rbac_users'));
   };
 
+  const handleAddCloudUser = async (payload: {
+    name: string;
+    email: string;
+    role: UserRole;
+    password?: string;
+  }): Promise<boolean> => {
+    if (!authToken) return false;
+    try {
+      const created = await createCloudUser(authToken, payload);
+      const next = [...users.filter((u) => u.email !== created.email), created];
+      setUsers(next);
+      saveUsers(next);
+      return true;
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Erro ao criar utilizador.');
+      return false;
+    }
+  };
+
+  const handleToggleCloudPermission = async (
+    userId: string,
+    permissions: UserAccount['permissions']
+  ): Promise<void> => {
+    if (!authToken) return;
+    try {
+      await updateCloudUserPermissions(authToken, userId, permissions);
+    } catch {
+      showToast('Erro ao sincronizar permissões no Supabase.');
+    }
+  };
+
   const handleImportAgents = (imported: Agent[]) => {
     setAgents(imported);
     saveAgents(imported);
+    if (authToken) {
+      void importCloudAgents(authToken, imported).catch(() => {
+        showToast('Erro ao importar registos para o Supabase.');
+      });
+    }
   };
 
   const handleLogin = (user: UserAccount) => {
+    explicitOfflineRef.current = true;
+    setAuthToken(null);
     setCurrentUser(user);
     saveSessionUser(user);
     setPinnedView('dashboard');
   };
 
+  const handleSupabaseLogin = (user: UserAccount, token: string) => {
+    explicitOfflineRef.current = false;
+    setAuthToken(token);
+    setCurrentUser(user);
+    saveSessionUser(user);
+    setPinnedView('dashboard');
+    void syncWithCloud(token, user);
+  };
+
   const handleLogout = () => {
+    setAuthToken(null);
     setCurrentUser(null);
     saveSessionUser(null);
     setPinnedView('dashboard');
@@ -225,7 +379,9 @@ export default function App() {
         (a) =>
           a.id === publicVerifyId ||
           a.cardNumber.toLowerCase() === publicVerifyId.toLowerCase()
-      ) || null;
+      ) ||
+      cloudVerifyAgent ||
+      null;
     return (
       <Suspense fallback={<ViewLoader />}>
         <PublicVerificationView
@@ -233,6 +389,7 @@ export default function App() {
           queriedId={publicVerifyId}
           onExit={() => {
             setPublicVerifyId(null);
+            setCloudVerifyAgent(null);
             if (window.location.search.includes('verify=')) {
               window.history.replaceState({}, '', window.location.pathname);
             }
@@ -244,7 +401,14 @@ export default function App() {
 
   // Authentication Gate
   if (!currentUser) {
-    return <LoginScreen users={users} onLoginSuccess={handleLogin} />;
+    return (
+      <LoginScreen
+        users={users}
+        supabaseConfigured={supabaseConfigured}
+        onLoginSuccess={handleLogin}
+        onSupabaseLoginSuccess={handleSupabaseLogin}
+      />
+    );
   }
 
   // Full-Page Agent Form hides global header & mobile footer nav
@@ -486,10 +650,19 @@ export default function App() {
               agents={agents}
               syncQueue={syncQueue}
               onUpdateUsers={handleUpdateUsers}
+              onAddCloudUser={authToken ? handleAddCloudUser : undefined}
+              onToggleCloudPermission={authToken ? handleToggleCloudPermission : undefined}
               onImportAgents={handleImportAgents}
               onFlushSync={() => {
+                if (authToken && currentUser) {
+                  void syncWithCloud(authToken, currentUser);
+                }
                 setSyncQueue(flushSyncQueue());
-                showToast('Fila local sincronizada.');
+                showToast(
+                  authToken
+                    ? 'Sincronizado com o Supabase e fila local.'
+                    : 'Fila local sincronizada.'
+                );
               }}
               onClearSync={() => {
                 setSyncQueue(clearSyncQueue());

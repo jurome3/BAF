@@ -168,26 +168,17 @@ export const AgentDetailView: React.FC<AgentDetailViewProps> = ({
   const statusMeta =
     agent.status === 'ATIVO'
       ? {
-          label: 'EM SERVIÇO',
-          pillBg: 'bg-[#198754] text-white',
-          dot: 'bg-emerald-200',
           shortTag: '[ Válido ]',
           shortTagClass: 'bg-[#DCFCE7] border-[#A7F3D0] text-[#15803D]',
           validitySub: 'Validade Regulamentar (Em Serviço Ativo)',
         }
       : agent.status === 'RESERVA'
       ? {
-          label: 'EM RESERVA',
-          pillBg: 'bg-amber-600 text-white',
-          dot: 'bg-amber-200',
           shortTag: '[ Reserva ]',
           shortTagClass: 'bg-amber-100 border-amber-300 text-amber-800',
           validitySub: 'Quadro de Reserva Técnica Institucional',
         }
       : {
-          label: 'FALECIDO',
-          pillBg: 'bg-rose-700 text-white',
-          dot: 'bg-rose-200',
           shortTag: '[ Arquivo Honra ]',
           shortTagClass: 'bg-rose-100 border-rose-300 text-rose-800',
           validitySub: 'Registo Histórico • Arquivo de Honra',
@@ -262,13 +253,6 @@ export const AgentDetailView: React.FC<AgentDetailViewProps> = ({
                 {agent.fullName.slice(0, 2).toUpperCase()}
               </div>
             )}
-
-            <div
-              className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide shadow-sm ${statusMeta.pillBg}`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
-              <span>{statusMeta.label}</span>
-            </div>
 
             {isDeceased && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
