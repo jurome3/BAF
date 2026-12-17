@@ -1,6 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, QrCode, Upload, Search, ShieldCheck, AlertTriangle, X } from 'lucide-react';
-import { Agent, DEPARTMENT_LABELS } from '../types/dga';
+import {
+  Camera,
+  QrCode,
+  Upload,
+  Search,
+  ShieldCheck,
+  AlertTriangle,
+  X,
+  RotateCw,
+} from 'lucide-react';
+import { Agent } from '../types/dga';
+import { OfficialDGACard } from './OfficialDGACard';
+import { fetchPublicVerificationAgent } from '../utils/supabaseApi';
 
 interface BioScannerViewProps {
   agents: Agent[];
@@ -16,6 +27,7 @@ export const BioScannerView: React.FC<BioScannerViewProps> = ({
   const [scanning, setScanning] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [resultAgent, setResultAgent] = useState<Agent | null>(null);
+  const [cardSide, setCardSide] = useState<'front' | 'back'>('front');
   const [scanMessage, setScanMessage] = useState('');
   const [scanError, setScanError] = useState('');
 
@@ -37,7 +49,7 @@ export const BioScannerView: React.FC<BioScannerViewProps> = ({
     return () => stopCamera();
   }, []);
 
-  const resolveCode = (raw: string) => {
+  const resolveCode = async (raw: string) => {
     setScanError('');
     setScanMessage('');
     const cleaned = raw.trim();
@@ -54,16 +66,22 @@ export const BioScannerView: React.FC<BioScannerViewProps> = ({
     }
 
     const q = lookup.toLowerCase();
-    const matched = agents.find(
-      (a) =>
-        a.id.toLowerCase() === q ||
-        a.cardNumber.toLowerCase() === q ||
-        a.nfcTagId.toLowerCase() === q
-    );
+    let matched: Agent | null =
+      agents.find(
+        (a) =>
+          a.id.toLowerCase() === q ||
+          a.cardNumber.toLowerCase() === q ||
+          a.nfcTagId.toLowerCase() === q
+      ) || null;
+
+    if (!matched) {
+      matched = await fetchPublicVerificationAgent(lookup);
+    }
 
     if (matched) {
+      setCardSide('front');
       setResultAgent(matched);
-      setScanMessage(`Cartão validado: ${matched.cardNumber}`);
+      setScanMessage(`Cartão oficial validado: ${matched.cardNumber}`);
       stopCamera();
     } else {
       setResultAgent(null);
@@ -106,7 +124,7 @@ export const BioScannerView: React.FC<BioScannerViewProps> = ({
             const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
             const decoded = jsQR(imgData.data, imgData.width, imgData.height);
             if (decoded?.data) {
-              resolveCode(decoded.data);
+              void resolveCode(decoded.data);
               return;
             }
           }
@@ -140,7 +158,7 @@ export const BioScannerView: React.FC<BioScannerViewProps> = ({
         const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const decoded = jsQR(data.data, data.width, data.height);
         if (decoded?.data) {
-          resolveCode(decoded.data);
+          void resolveCode(decoded.data);
         } else {
           setScanError('Não foi detetado nenhum QR Code válido na imagem selecionada.');
         }
@@ -225,7 +243,7 @@ export const BioScannerView: React.FC<BioScannerViewProps> = ({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            resolveCode(manualCode);
+            void resolveCode(manualCode);
           }}
           className="flex gap-2.5"
         >
@@ -255,46 +273,43 @@ export const BioScannerView: React.FC<BioScannerViewProps> = ({
         )}
 
         {resultAgent && (
-          <div className="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-20 rounded-xl overflow-hidden border border-emerald-300 bg-white shrink-0">
-                {resultAgent.photoUrl && (
-                  <img
-                    src={resultAgent.photoUrl}
-                    alt={resultAgent.fullName}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top"
-                  />
-                )}
+          <div className="rounded-3xl bg-emerald-50/60 border border-emerald-200 p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-emerald-800 text-xs font-bold">
+                <ShieldCheck className="w-4.5 h-4.5 text-emerald-600 shrink-0" />
+                <span>{scanMessage || 'Cartão Oficial Verificado'}</span>
               </div>
-              <div>
-                <div className="flex items-center gap-1.5 text-emerald-700 text-xs font-bold">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>{scanMessage || 'Agente Verificado'}</span>
-                </div>
-                <h3 className="font-display text-base font-bold text-slate-900 mt-1">
-                  {resultAgent.fullName}
-                </h3>
-                <p className="text-xs text-slate-600">
-                  {resultAgent.rankTitle} · {DEPARTMENT_LABELS[resultAgent.department]}
-                </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCardSide((prev) => (prev === 'front' ? 'back' : 'front'))
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#0F2A56] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>{cardSide === 'front' ? 'Ver Verso' : 'Ver Frente'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenCredential(resultAgent)}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#0F2A56] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Cartão 3D
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectAgent(resultAgent)}
+                  className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                >
+                  Abrir Dossier
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onOpenCredential(resultAgent)}
-                className="px-3.5 py-2 rounded-xl bg-[#0F2A56] text-white text-xs font-semibold cursor-pointer"
-              >
-                Ver Credencial
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectAgent(resultAgent)}
-                className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
-              >
-                Abrir Dossier
-              </button>
+
+            <div className="max-w-[600px] mx-auto">
+              <OfficialDGACard agent={resultAgent} side={cardSide} />
             </div>
           </div>
         )}

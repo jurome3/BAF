@@ -77,10 +77,15 @@ export default function App() {
   const initialCloudSeededRef = useRef(false);
   const explicitOfflineRef = useRef(false);
 
-  // Public verification query (?verify=ID)
+  // Public verification query (?verify=ID) — immediately hide query link from URL bar
   const [publicVerifyId, setPublicVerifyId] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
-    return new URLSearchParams(window.location.search).get('verify');
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('verify');
+    if (id) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    return id;
   });
   const [cloudVerifyAgent, setCloudVerifyAgent] = useState<Agent | null>(null);
 

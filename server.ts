@@ -939,7 +939,7 @@ async function createApp() {
 
     try {
       const cols =
-        'id, card_number, agent_code, full_name, operational_role, department, rank_category, rank_title, patente, blood_type, issue_date, valid_until, status, photo_url, post_location, nfc_tag_id, access_level, created_at, updated_at';
+        'id, card_number, agent_code, full_name, operational_role, department, rank_category, rank_title, patente, blood_type, issue_date, valid_until, bi_number, bi_issue_date, status, photo_url, signature_url, post_location, nfc_tag_id, access_level, created_at, updated_at';
 
       let { data } = await admin
         .from('agents')
