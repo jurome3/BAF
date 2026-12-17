@@ -15,6 +15,7 @@ import {
 } from './offlineStore';
 
 const STUDIO_CONFIG_KEY = 'baf_card_studio_config_v2';
+const CUSTOM_PRINTERS_KEY = 'baf_custom_printers_v1';
 
 export const PRINTER_OPTIONS: PrinterOption[] = [
   {
@@ -240,6 +241,31 @@ export function resetCardStudioConfig(): CardStudioConfig {
   const defaults = createDefaultCardStudioConfig();
   saveCardStudioConfig(defaults);
   return defaults;
+}
+
+export function loadCustomPrinters(): PrinterOption[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_PRINTERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is PrinterOption =>
+        Boolean(item && typeof item.id === 'string' && typeof item.name === 'string')
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomPrinters(printers: PrinterOption[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CUSTOM_PRINTERS_KEY, JSON.stringify(printers));
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 export function agentToCardMember(agent: Agent): CardMember {

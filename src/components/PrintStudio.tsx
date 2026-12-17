@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,16 +10,39 @@ import {
   Minus,
   Plus,
   Printer,
+  Trash2,
+  Usb,
   X,
 } from 'lucide-react';
 import {
   CardMember,
   CardPrintSide,
   CardStudioConfig,
+  PrinterOption,
 } from '../types/cardStudio';
-import { PRINTER_OPTIONS } from '../utils/cardStudioStore';
+import {
+  PRINTER_OPTIONS,
+  loadCustomPrinters,
+  saveCustomPrinters,
+} from '../utils/cardStudioStore';
 import { exportMembersToCR80PDF } from '../utils/exportUtils';
 import { MemberCard } from './MemberCard';
+
+interface UsbDeviceLike {
+  vendorId?: number;
+  productId?: number;
+  manufacturerName?: string;
+  productName?: string;
+}
+
+interface WebUsbNavigator extends Navigator {
+  usb?: {
+    requestDevice: (options: {
+      filters: { classCode?: number; vendorId?: number }[];
+    }) => Promise<UsbDeviceLike>;
+    getDevices?: () => Promise<UsbDeviceLike[]>;
+  };
+}
 
 export interface PrintStudioProps {
   isOpen: boolean;
@@ -41,17 +64,72 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
   onOpenPrintRoute,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [customPrinters, setCustomPrinters] = useState<PrinterOption[]>(() =>
+    loadCustomPrinters()
+  );
   const [selectedPrinterId, setSelectedPrinterId] = useState<string>(
     config.selectedPrinterId || PRINTER_OPTIONS[0].id
   );
+  const [addingCustomPrinter, setAddingCustomPrinter] = useState(false);
+  const [customPrinterName, setCustomPrinterName] = useState('');
+  const [customPrinterDuplex, setCustomPrinterDuplex] = useState(true);
   const [printSide, setPrintSide] = useState<CardPrintSide>(initialSide);
   const [copies, setCopies] = useState<number>(1);
   const [showGuides, setShowGuides] = useState<boolean>(false);
   const [exportingPdf, setExportingPdf] = useState<boolean>(false);
+  const [blockedInIframe, setBlockedInIframe] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+
+  const allPrinters = useMemo(
+    () => [...customPrinters, ...PRINTER_OPTIONS],
+    [customPrinters]
+  );
+
+  // Sync previously authorized WebUSB printers silently when PrintStudio opens
+  useEffect(() => {
+    if (!isOpen) return;
+    const usb = (navigator as WebUsbNavigator).usb;
+    if (!usb?.getDevices) return;
+    let active = true;
+    usb
+      .getDevices()
+      .then((devices) => {
+        if (!active || !devices.length) return;
+        setCustomPrinters((prev) => {
+          const next = [...prev];
+          let changed = false;
+          devices.forEach((dev, idx) => {
+            const id = `usb-${dev.vendorId ?? 'dev'}-${dev.productId ?? idx}`;
+            if (!next.some((p) => p.id === id)) {
+              const label =
+                [dev.manufacturerName, dev.productName].filter(Boolean).join(' ').trim() ||
+                `Impressora USB (${dev.vendorId?.toString(16) || 'PC'})`;
+              next.unshift({
+                id,
+                name: label,
+                driver: 'USB · Detetada no computador',
+                dpi: '300 DPI',
+                supportsDuplex: true,
+                isCustom: true,
+                isUsb: true,
+              });
+              changed = true;
+            }
+          });
+          if (changed) saveCustomPrinters(next);
+          return changed ? next : prev;
+        });
+      })
+      .catch(() => {
+        // Ignored when iframe permissions policy disallows WebUSB
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   // Reset index and feedback whenever the studio opens
   useEffect(() => {
@@ -60,6 +138,7 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
       setCurrentIndex(safeIndex);
       setPrintSide(initialSide);
       setStatusMessage(null);
+      setBlockedInIframe(false);
     }
   }, [isOpen, initialIndex, initialSide, members.length]);
 
@@ -77,7 +156,7 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
   const totalMembers = members.length;
   const currentMember = members[currentIndex] || members[0];
   const selectedPrinter =
-    PRINTER_OPTIONS.find((p) => p.id === selectedPrinterId) || PRINTER_OPTIONS[0];
+    allPrinters.find((p) => p.id === selectedPrinterId) || allPrinters[0] || PRINTER_OPTIONS[0];
 
   const handlePrev = () => {
     setCurrentIndex((prev) => (prev > 0 ? prev - 1 : prev));
@@ -95,6 +174,94 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
     return `/print/bulk?ids=${ids}&side=${printSide}&copies=${copies}`;
   };
 
+  const handleDetectUsbPrinter = async () => {
+    const usb = (navigator as WebUsbNavigator).usb;
+    if (!usb?.requestDevice) {
+      setStatusMessage({
+        type: 'error',
+        text: 'Este navegador não suporta deteção USB direta. Clique em "Lista do PC" ou abra num separador direto para ver todas as impressoras instaladas no computador.',
+      });
+      return;
+    }
+
+    try {
+      const device = await usb.requestDevice({ filters: [] });
+      const id = `usb-${device.vendorId ?? 'dev'}-${device.productId ?? Date.now()}`;
+      const label =
+        [device.manufacturerName, device.productName].filter(Boolean).join(' ').trim() ||
+        'Impressora USB do Computador';
+      const newOption: PrinterOption = {
+        id,
+        name: label,
+        driver: 'USB · Ligada ao computador',
+        dpi: '300 DPI',
+        supportsDuplex: true,
+        isCustom: true,
+        isUsb: true,
+      };
+      const updated = [newOption, ...customPrinters.filter((p) => p.id !== id)];
+      setCustomPrinters(updated);
+      saveCustomPrinters(updated);
+      setSelectedPrinterId(id);
+      setBlockedInIframe(false);
+      setStatusMessage({
+        type: 'success',
+        text: `Impressora USB "${label}" selecionada. Clique em "Iniciar Impressão" ou abra num separador direto para enviar.`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotFoundError') {
+        return; // User cancelled device picker
+      }
+      if (name === 'SecurityError' || msg.toLowerCase().includes('permissions policy')) {
+        setBlockedInIframe(true);
+        setStatusMessage({
+          type: 'error',
+          text: 'A janela de pré-visualização bloqueia o acesso às portas USB e à lista do sistema. Use o botão "Abrir Separador Direto" abaixo para aceder às impressoras do seu computador.',
+        });
+        return;
+      }
+      setStatusMessage({
+        type: 'error',
+        text: 'Não foi possível aceder à porta USB. Verifique se o cabo está ligado ou escolha a impressora pelo diálogo do sistema.',
+      });
+    }
+  };
+
+  const handleSaveCustomPrinter = () => {
+    const trimmed = customPrinterName.trim();
+    if (!trimmed) return;
+    const id = `pc-${Date.now()}`;
+    const nextOption: PrinterOption = {
+      id,
+      name: trimmed,
+      driver: 'Impressora instalada no computador',
+      dpi: '300 DPI',
+      supportsDuplex: customPrinterDuplex,
+      isCustom: true,
+    };
+    const updated = [nextOption, ...customPrinters];
+    setCustomPrinters(updated);
+    saveCustomPrinters(updated);
+    setSelectedPrinterId(id);
+    setCustomPrinterName('');
+    setAddingCustomPrinter(false);
+    setStatusMessage({
+      type: 'success',
+      text: `Impressora "${trimmed}" guardada na lista.`,
+    });
+  };
+
+  const handleRemoveCustomPrinter = (id: string) => {
+    const updated = customPrinters.filter((p) => p.id !== id);
+    setCustomPrinters(updated);
+    saveCustomPrinters(updated);
+    if (selectedPrinterId === id) {
+      setSelectedPrinterId(updated[0]?.id || PRINTER_OPTIONS[0].id);
+    }
+  };
+
   const handleStartPrint = () => {
     if (members.length === 0 || !currentMember) {
       setStatusMessage({
@@ -107,7 +274,7 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
     if (printSide === 'both' && !selectedPrinter.supportsDuplex) {
       setStatusMessage({
         type: 'error',
-        text: `${selectedPrinter.name} é simplex. Selecione "Frente" ou "Verso", ou use a Zebra ZC300 Duplex.`,
+        text: `${selectedPrinter.name} é simplex. Selecione "Frente" ou "Verso", ou use uma impressora Duplex.`,
       });
       return;
     }
@@ -138,15 +305,17 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
     })();
 
     if (!beforePrintFired && elapsedMs < 80) {
+      setBlockedInIframe(inIframe);
       setStatusMessage({
         type: 'error',
         text: inIframe
-          ? 'A pré-visualização em janela embutida bloqueia a impressão direta USB. Abra o sistema num separador direto do navegador (ou use "PDF CR-80" abaixo) e certifique-se de que o driver da impressora está instalado.'
-          : 'O navegador não abriu o diálogo de impressão. Descarregue o "PDF CR-80" abaixo ou use Ctrl+P no separador do navegador com o driver da impressora instalado.',
+          ? 'A janela de pré-visualização bloqueia a lista de impressoras do computador. Clique em "Abrir Separador Direto" abaixo para escolher a sua impressora ou descarregue o PDF CR-80.'
+          : 'O navegador não abriu o diálogo de impressão. Use Ctrl+P ou descarregue o PDF CR-80 para imprimir na impressora do computador.',
       });
       return;
     }
 
+    setBlockedInIframe(false);
     setStatusMessage({
       type: 'success',
       text: `Diálogo de impressão concluído (${members.length} cartão(ões) × ${copies} cópia(s) · ${selectedPrinter.name}).`,
@@ -221,6 +390,120 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
     { id: 'both', label: 'Ambos' },
   ];
 
+  const renderPrinterSelector = (selectId: string) => (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <label
+          htmlFor={selectId}
+          className="block text-[11px] font-bold uppercase tracking-wider text-slate-500"
+        >
+          Impressora Selecionada
+        </label>
+        <button
+          type="button"
+          onClick={() => setAddingCustomPrinter((prev) => !prev)}
+          className="text-[11px] font-bold text-[#0F2A56] hover:underline cursor-pointer"
+        >
+          {addingCustomPrinter ? 'Cancelar' : '+ Adicionar PC'}
+        </button>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <select
+          id={selectId}
+          value={selectedPrinterId}
+          onChange={(e) => {
+            setSelectedPrinterId(e.target.value);
+            setStatusMessage(null);
+          }}
+          className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0F2A56]"
+        >
+          {customPrinters.length > 0 && (
+            <optgroup label="Impressoras do Computador / USB">
+              {customPrinters.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="Perfis CR-80 Predefinidos">
+            {PRINTER_OPTIONS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </optgroup>
+        </select>
+
+        {selectedPrinter.isCustom && (
+          <button
+            type="button"
+            onClick={() => handleRemoveCustomPrinter(selectedPrinter.id)}
+            title="Remover impressora guardada"
+            aria-label="Remover impressora guardada"
+            className="min-w-[44px] min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      <p className="text-[11px] text-slate-500">{selectedPrinter.driver}</p>
+
+      {/* Quick Actions to Access Computer Printers (OS Printer List + USB Picker) */}
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={handleStartPrint}
+          className="min-h-[40px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-[#0F2A56] flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <Printer className="w-3.5 h-3.5 shrink-0" />
+          <span>Lista do PC</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleDetectUsbPrinter()}
+          className="min-h-[40px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-[#0F2A56] flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <Usb className="w-3.5 h-3.5 shrink-0" />
+          <span>Detetar USB</span>
+        </button>
+      </div>
+
+      {addingCustomPrinter && (
+        <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+          <input
+            type="text"
+            value={customPrinterName}
+            onChange={(e) => setCustomPrinterName(e.target.value)}
+            placeholder="Nome da impressora no Windows/Mac"
+            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0F2A56]"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={customPrinterDuplex}
+                onChange={(e) => setCustomPrinterDuplex(e.target.checked)}
+                className="w-4 h-4 accent-[#0F2A56]"
+              />
+              <span>Frente e Verso (Duplex)</span>
+            </label>
+            <button
+              type="button"
+              disabled={!customPrinterName.trim()}
+              onClick={handleSaveCustomPrinter}
+              className="px-3 py-1.5 rounded-lg bg-[#0F2A56] disabled:opacity-45 text-white text-[11px] font-bold cursor-pointer"
+            >
+              Guardar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div
       role="dialog"
@@ -294,31 +577,8 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
             </div>
           </div>
 
-          {/* Printer Selector */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="studio-printer-desktop"
-              className="block text-[11px] font-bold uppercase tracking-wider text-slate-500"
-            >
-              Impressora Selecionada
-            </label>
-            <select
-              id="studio-printer-desktop"
-              value={selectedPrinterId}
-              onChange={(e) => {
-                setSelectedPrinterId(e.target.value);
-                setStatusMessage(null);
-              }}
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0F2A56]"
-            >
-              {PRINTER_OPTIONS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-slate-500">{selectedPrinter.driver}</p>
-          </div>
+          {/* Printer Selector & Computer Printer Access */}
+          {renderPrinterSelector('studio-printer-desktop')}
 
           {/* Side Selector */}
           <div className="space-y-1.5">
@@ -397,18 +657,31 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
           {statusMessage && (
             <div
               role="status"
-              className={`rounded-xl p-3 border text-xs font-medium flex items-start gap-2 ${
+              className={`rounded-xl p-3 border text-xs font-medium space-y-2 ${
                 statusMessage.type === 'error'
                   ? 'bg-rose-50 border-rose-200 text-rose-800'
                   : 'bg-emerald-50 border-emerald-200 text-emerald-800'
               }`}
             >
-              {statusMessage.type === 'error' ? (
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+              <div className="flex items-start gap-2">
+                {statusMessage.type === 'error' ? (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                )}
+                <span>{statusMessage.text}</span>
+              </div>
+              {blockedInIframe && (
+                <a
+                  href={buildPrintRouteUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-bold flex items-center justify-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Abrir Separador Direto (Lista do PC)</span>
+                </a>
               )}
-              <span>{statusMessage.text}</span>
             </div>
           )}
         </div>
@@ -539,30 +812,8 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
           <div className="no-print lg:hidden rounded-t-3xl bg-white px-4 pt-5 pb-4 space-y-4 shadow-2xl">
             <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto" aria-hidden="true" />
 
-            {/* Mobile Printer Selector */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="studio-printer-mobile"
-                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500"
-              >
-                Impressora
-              </label>
-              <select
-                id="studio-printer-mobile"
-                value={selectedPrinterId}
-                onChange={(e) => {
-                  setSelectedPrinterId(e.target.value);
-                  setStatusMessage(null);
-                }}
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800"
-              >
-                {PRINTER_OPTIONS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* Mobile Printer Selector & Computer Printer Access */}
+            {renderPrinterSelector('studio-printer-mobile')}
 
             {/* Mobile Side Selector */}
             <div className="space-y-1.5">
@@ -643,18 +894,31 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
             {statusMessage && (
               <div
                 role="status"
-                className={`rounded-xl p-3 border text-xs font-medium flex items-start gap-2 ${
+                className={`rounded-xl p-3 border text-xs font-medium space-y-2 ${
                   statusMessage.type === 'error'
                     ? 'bg-rose-50 border-rose-200 text-rose-800'
                     : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 }`}
               >
-                {statusMessage.type === 'error' ? (
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                <div className="flex items-start gap-2">
+                  {statusMessage.type === 'error' ? (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                  )}
+                  <span>{statusMessage.text}</span>
+                </div>
+                {blockedInIframe && (
+                  <a
+                    href={buildPrintRouteUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>Abrir Separador Direto (Lista do PC)</span>
+                  </a>
                 )}
-                <span>{statusMessage.text}</span>
               </div>
             )}
 

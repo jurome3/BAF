@@ -57,6 +57,8 @@ export interface PrinterOption {
   driver: string;
   dpi: string;
   supportsDuplex: boolean;
+  isCustom?: boolean;
+  isUsb?: boolean;
 }
 
 export interface CardStudioConfig {
