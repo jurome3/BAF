@@ -569,7 +569,7 @@ export default function App() {
             : activeView === 'dashboard'
             ? 'pb-24 lg:pb-8'
             : 'pb-28 lg:pb-10'
-        } ${sidebarExpanded ? 'lg:ml-64' : 'lg:ml-[76px]'}`}
+        } ${sidebarExpanded ? 'lg:ml-64' : 'lg:ml-[76px]'} print:ml-0 print:p-0 print:pb-0`}
       >
         {activeView === 'dashboard' && (
           <DashboardView

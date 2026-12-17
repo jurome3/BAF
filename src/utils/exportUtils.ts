@@ -1,4 +1,5 @@
 import { Agent, DEPARTMENT_DIVISIONS, DEPARTMENT_LABELS } from '../types/dga';
+import { CR80_HEIGHT_MM, CR80_WIDTH_MM, CardMember, CardPrintSide } from '../types/cardStudio';
 import {
   formatDisplayDate,
   formatValidityDate,
@@ -1365,4 +1366,96 @@ export async function exportBlankCardTemplateJPG(): Promise<{
     width: canvas.width,
     height: canvas.height,
   };
+}
+
+function cardMemberToAgent(member: CardMember): Agent {
+  const now = new Date().toISOString();
+  return {
+    id: member.id,
+    cardNumber: member.idNumber,
+    fullName: member.fullName,
+    department: 'DIRECAO_GERAL',
+    rankCategory: 'Quadros Superiores',
+    rankTitle: member.rankTitle || member.category,
+    patente: member.category,
+    agentCode: member.agentCode,
+    biNumber: member.biNumber,
+    biIssueDate: member.biIssueDate,
+    operationalRole: member.rankTitle || member.departmentLabel || '',
+    postLocation: member.departmentLabel || 'Comando Geral BAF',
+    bloodType: (member.bloodType as Agent['bloodType']) || 'O+',
+    issueDate: member.issueDate,
+    validUntil: member.validUntil,
+    photoUrl: member.photoUrl,
+    signatureUrl: member.holderSignatureUrl,
+    status: member.status || 'ATIVO',
+    nfcTagId: member.idNumber,
+    accessLevel: 'Nível 1',
+    missionHistory: [],
+    documents: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function exportMembersToCR80PDF(
+  members: CardMember[],
+  side: CardPrintSide = 'both',
+  copies = 1
+): Promise<void> {
+  if (members.length === 0) return;
+  const { jsPDF } = await import('jspdf');
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: [CR80_WIDTH_MM, CR80_HEIGHT_MM],
+  });
+
+  let isFirstPage = true;
+  const safeCopies = Math.max(1, Math.min(50, Math.round(copies)));
+
+  for (const member of members) {
+    const agent = cardMemberToAgent(member);
+    const frontCanvas =
+      side === 'front' || side === 'both'
+        ? await renderOfficialCardToCanvas(agent, 'front')
+        : null;
+    const backCanvas =
+      side === 'back' || side === 'both'
+        ? await renderOfficialCardToCanvas(agent, 'back')
+        : null;
+
+    for (let copy = 0; copy < safeCopies; copy++) {
+      if (frontCanvas) {
+        if (!isFirstPage) doc.addPage([CR80_WIDTH_MM, CR80_HEIGHT_MM], 'landscape');
+        doc.addImage(
+          frontCanvas.toDataURL('image/png'),
+          'PNG',
+          0,
+          0,
+          CR80_WIDTH_MM,
+          CR80_HEIGHT_MM
+        );
+        isFirstPage = false;
+      }
+      if (backCanvas) {
+        if (!isFirstPage) doc.addPage([CR80_WIDTH_MM, CR80_HEIGHT_MM], 'landscape');
+        doc.addImage(
+          backCanvas.toDataURL('image/png'),
+          'PNG',
+          0,
+          0,
+          CR80_WIDTH_MM,
+          CR80_HEIGHT_MM
+        );
+        isFirstPage = false;
+      }
+    }
+  }
+
+  const filename =
+    members.length === 1
+      ? `Cartao_CR80_${members[0].idNumber}.pdf`
+      : `Lote_CR80_${members.length}_Cartoes.pdf`;
+  doc.save(filename);
 }

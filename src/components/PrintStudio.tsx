@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  FileDown,
   Layers,
   Minus,
   Plus,
@@ -17,6 +18,7 @@ import {
   CardStudioConfig,
 } from '../types/cardStudio';
 import { PRINTER_OPTIONS } from '../utils/cardStudioStore';
+import { exportMembersToCR80PDF } from '../utils/exportUtils';
 import { MemberCard } from './MemberCard';
 
 export interface PrintStudioProps {
@@ -45,6 +47,7 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
   const [printSide, setPrintSide] = useState<CardPrintSide>(initialSide);
   const [copies, setCopies] = useState<number>(1);
   const [showGuides, setShowGuides] = useState<boolean>(false);
+  const [exportingPdf, setExportingPdf] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -109,15 +112,78 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
       return;
     }
 
+    // Call window.print() synchronously inside the click gesture (never inside setTimeout)
+    let beforePrintFired = false;
+    const onBeforePrint = () => {
+      beforePrintFired = true;
+    };
+    window.addEventListener('beforeprint', onBeforePrint, { once: true });
+
+    const startedAt = Date.now();
+    try {
+      window.print();
+    } catch {
+      // Handled by fallback detection below
+    } finally {
+      window.removeEventListener('beforeprint', onBeforePrint);
+    }
+
+    const elapsedMs = Date.now() - startedAt;
+    const inIframe = (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
+    if (!beforePrintFired && elapsedMs < 80) {
+      setStatusMessage({
+        type: 'error',
+        text: inIframe
+          ? 'A pré-visualização em janela embutida bloqueia a impressão direta USB. Abra o sistema num separador direto do navegador (ou use "PDF CR-80" abaixo) e certifique-se de que o driver da impressora está instalado.'
+          : 'O navegador não abriu o diálogo de impressão. Descarregue o "PDF CR-80" abaixo ou use Ctrl+P no separador do navegador com o driver da impressora instalado.',
+      });
+      return;
+    }
+
     setStatusMessage({
       type: 'success',
-      text: `Trabalho enviado (${members.length} cartão(ões) × ${copies} cópia(s) · ${selectedPrinter.name}).`,
+      text: `Diálogo de impressão concluído (${members.length} cartão(ões) × ${copies} cópia(s) · ${selectedPrinter.name}).`,
     });
+  };
 
-    // Trigger native browser CR-80 @page print pipeline after message renders
-    window.setTimeout(() => {
-      window.print();
-    }, 120);
+  const handleExportPdf = async () => {
+    if (members.length === 0) {
+      setStatusMessage({
+        type: 'error',
+        text: 'Nenhum cartão selecionado para exportar em PDF.',
+      });
+      return;
+    }
+    if (printSide === 'both' && !selectedPrinter.supportsDuplex) {
+      setStatusMessage({
+        type: 'error',
+        text: `${selectedPrinter.name} é simplex. Selecione "Frente" ou "Verso", ou use a Zebra ZC300 Duplex.`,
+      });
+      return;
+    }
+    setExportingPdf(true);
+    setStatusMessage(null);
+    try {
+      await exportMembersToCR80PDF(members, printSide, copies);
+      setStatusMessage({
+        type: 'success',
+        text: `PDF CR-80 (85.6×53.98mm) descarregado com ${members.length * copies} cartão(ões). Abra o PDF e imprima na impressora USB.`,
+      });
+    } catch {
+      setStatusMessage({
+        type: 'error',
+        text: 'Não foi possível gerar o PDF CR-80. Tente novamente.',
+      });
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   const handleOpenDedicatedPrintView = () => {
@@ -360,6 +426,16 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
 
           <button
             type="button"
+            disabled={exportingPdf}
+            onClick={() => void handleExportPdf()}
+            className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 text-emerald-950 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <FileDown className="w-4 h-4 text-emerald-700" />
+            <span>{exportingPdf ? 'A gerar PDF CR-80...' : 'Descarregar PDF CR-80'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleOpenDedicatedPrintView}
             className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-950 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
           >
@@ -542,15 +618,27 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
               </div>
             </div>
 
-            {/* Mobile Dedicated Print Route Link */}
-            <button
-              type="button"
-              onClick={handleOpenDedicatedPrintView}
-              className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-950 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <ExternalLink className="w-4 h-4" />
-              <span>Abrir Rota Dedicada (/print)</span>
-            </button>
+            {/* Mobile CR-80 PDF Fallback & Dedicated Print Route */}
+            <div className="grid grid-cols-1 gap-2">
+              <button
+                type="button"
+                disabled={exportingPdf}
+                onClick={() => void handleExportPdf()}
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-950 text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              >
+                <FileDown className="w-4 h-4 text-emerald-700" />
+                <span>{exportingPdf ? 'A gerar PDF CR-80...' : 'Descarregar PDF CR-80 (USB)'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenDedicatedPrintView}
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-950 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <ExternalLink className="w-4 h-4" />
+                <span>Abrir Rota Dedicada (/print)</span>
+              </button>
+            </div>
 
             {statusMessage && (
               <div
