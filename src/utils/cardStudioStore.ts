@@ -188,7 +188,7 @@ export function createDefaultCardStudioConfig(): CardStudioConfig {
         height: 22,
         fontSize: 9.8,
         fontFamily: 'signature',
-        color: '#14233C',
+        color: '#000000',
       },
       presidentSignature: {
         left: 133,
@@ -197,10 +197,25 @@ export function createDefaultCardStudioConfig(): CardStudioConfig {
         height: 22,
         fontSize: 8.3,
         fontFamily: 'signature',
-        color: '#0F2A56',
+        color: '#000000',
       },
     },
   };
+}
+
+const LEGACY_DARK_INK_HEXES = new Set([
+  '#050c1a',
+  '#0b1324',
+  '#0f172a',
+  '#14233c',
+  '#0f2a56',
+  '#1e293b',
+  '#020617',
+]);
+
+export function normalizeInkColor(color?: string): string {
+  if (!color) return '#000000';
+  return LEGACY_DARK_INK_HEXES.has(color.trim().toLowerCase()) ? '#000000' : color;
 }
 
 export function loadCardStudioConfig(): CardStudioConfig {
@@ -214,7 +229,9 @@ export function loadCardStudioConfig(): CardStudioConfig {
     if (parsed.elements) {
       (Object.keys(defaults.elements) as CardElementId[]).forEach((key) => {
         if (parsed.elements?.[key]) {
-          mergedElements[key] = { ...defaults.elements[key], ...parsed.elements[key] };
+          const merged = { ...defaults.elements[key], ...parsed.elements[key] };
+          merged.color = normalizeInkColor(merged.color);
+          mergedElements[key] = merged;
         }
       });
     }

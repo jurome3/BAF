@@ -121,23 +121,56 @@
     max-width: none !important;
   }
 
+  .cr80-print-root {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 85.6mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+  }
+
   /* Preserve real 85.6mm x 53.98mm physical CR-80 dimensions when fitContainer is active */
   .cr80-fit-wrapper {
-    width: auto !important;
+    display: block !important;
+    width: 85.6mm !important;
     height: auto !important;
     max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
     overflow: visible !important;
   }
 
   .cr80-fit-stage {
+    display: block !important;
     transform: none !important;
-    width: auto !important;
+    width: 85.6mm !important;
     height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .cr80-print-queue {
+    display: block !important;
+    width: 85.6mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
   }
 
   .cr80-card-face {
+    display: block !important;
     width: 85.6mm !important;
-    height: 53.98mm !important;
+    height: 53.95mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     border: none !important;
@@ -145,18 +178,28 @@
     page-break-inside: avoid !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    -webkit-font-smoothing: auto !important;
+  }
+
+  .cr80-card-face .cr80-k-black {
+    color: #000000 !important;
+    border-color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
   }
 
   .cr80-page-break {
+    display: block !important;
     break-after: page !important;
     page-break-after: always !important;
   }
 
   .print-container {
-    width: auto !important;
+    display: block !important;
+    width: 85.6mm !important;
     height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
+    overflow: visible !important;
     background: transparent !important;
   }
 }

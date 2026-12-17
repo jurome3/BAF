@@ -79,6 +79,23 @@ export const PrintView: React.FC<PrintViewProps> = ({
     return items;
   }, [parsedRoute.matchedAgents, parsedRoute.copies]);
 
+  const printPages = useMemo(() => {
+    const pages: {
+      key: string;
+      member: ReturnType<typeof agentToCardMember>;
+      face: 'front' | 'back';
+    }[] = [];
+    printQueue.forEach((item) => {
+      if (side === 'front' || side === 'both') {
+        pages.push({ key: `${item.key}-front`, member: item.member, face: 'front' });
+      }
+      if (side === 'back' || side === 'both') {
+        pages.push({ key: `${item.key}-back`, member: item.member, face: 'back' });
+      }
+    });
+    return pages;
+  }, [printQueue, side]);
+
   const handlePrintNow = () => {
     if (printQueue.length === 0) return;
     let beforePrintFired = false;
@@ -247,19 +264,35 @@ export const PrintView: React.FC<PrintViewProps> = ({
             </button>
           </div>
         ) : (
-          printQueue.map((item, idx) => (
-            <div
-              key={item.key}
-              className={idx < printQueue.length - 1 ? 'cr80-page-break' : ''}
-            >
-              <MemberCard
-                member={item.member}
-                config={config}
-                side={side}
-                fitContainer
-              />
+          <>
+            <div className="flex flex-col items-center gap-6 print:hidden">
+              {printQueue.map((item) => (
+                <div key={item.key}>
+                  <MemberCard
+                    member={item.member}
+                    config={config}
+                    side={side}
+                    fitContainer
+                  />
+                </div>
+              ))}
             </div>
-          ))
+            <div className="hidden print:block cr80-print-queue">
+              {printPages.map((page, idx) => (
+                <div
+                  key={page.key}
+                  className={idx < printPages.length - 1 ? 'cr80-page-break' : ''}
+                >
+                  <MemberCard
+                    member={page.member}
+                    config={config}
+                    side={page.face}
+                    fitContainer={false}
+                  />
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </main>
     </div>

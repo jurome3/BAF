@@ -185,7 +185,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
         QRCode.toDataURL(verifyUrl, {
           width: 220,
           margin: 0,
-          color: { dark: '#0B1324', light: '#00000000' },
+          color: { dark: '#000000', light: '#00000000' },
         })
       )
       .then((url) => {
@@ -302,40 +302,40 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
         </div>
 
         {/* Back Main Content: Expanded 6 Prerogatives & Duties Justified (Pinned Strictly Below Header & Above Tri-Color Stripe) */}
-        <div className="absolute top-[25.0%] bottom-[2.9%] left-[2.3cqw] right-[2.3cqw] z-20 flex flex-col justify-center overflow-hidden text-[#050C1A]">
+        <div className="absolute top-[25.0%] bottom-[2.9%] left-[2.3cqw] right-[2.3cqw] z-20 flex flex-col justify-center overflow-hidden text-black">
           <div className="text-justify">
-            <p className="text-[1.36cqw] italic font-extrabold text-[#020617] leading-[1.2] mb-[0.42cqw] text-justify">
+            <p className="text-[1.36cqw] italic font-extrabold text-black leading-[1.2] mb-[0.42cqw] text-justify">
               O Agente portador deste bilhete de identidade goza das seguintes prerrogativas:
             </p>
 
-            <div className="space-y-[0.38cqw] text-[1.40cqw] font-medium leading-[1.21] text-[#050C1A] text-justify">
+            <div className="space-y-[0.38cqw] text-[1.40cqw] font-bold leading-[1.21] text-black text-justify">
               <p>
-                <strong className="font-extrabold">1º</strong> - É dispensado de licença de uso e
+                <strong className="font-black">1º</strong> - É dispensado de licença de uso e
                 porte de arma e não é responsável pelas consequências que resultem de uso legítimo
                 que fizer dela, em protecção dos interesses da fazenda nacional ou em defesa própria
                 no exercício das suas funções.
               </p>
               <p>
-                <strong className="font-extrabold">2º</strong> - Pode prender em flagrante delito,
+                <strong className="font-black">2º</strong> - Pode prender em flagrante delito,
                 tanto os indivíduos que o ultragem no exercício das suas funções como os
                 delinquentes que devem legalmente ser capturados por tactos puníveis pelas leis
                 fiscais, conduzindo-os imediatamente à presença da respectiva autoridade aduaneira
                 ou fiscal.
               </p>
               <p>
-                <strong className="font-extrabold">3º</strong> - Pode proceder a varejos, buscas ou
+                <strong className="font-black">3º</strong> - Pode proceder a varejos, buscas ou
                 apreensões em qualquer meio de transporte ou em estabelecimento, armazém ou loja,
                 casa de habitações ou recinto fechado, por bem fundada suspeita de infracção fiscal,
                 ou para pressão dos infractores, para impedir que este ou seus cúmplices façam
                 desaparecer os vestígios de infracção.
               </p>
               <p>
-                <strong className="font-extrabold">4º</strong> - Tem o direito de interrogar as
+                <strong className="font-black">4º</strong> - Tem o direito de interrogar as
                 pessoas que dentro se tornem suspeitas de qualquer infracção fiscal, e de sujeitar a
                 exame as pessoas e as mercadorias ou meios de transporte que as acompanhem.
               </p>
               <p>
-                <strong className="font-extrabold">5º</strong> - Pode quando encontrar alguma pessoa
+                <strong className="font-black">5º</strong> - Pode quando encontrar alguma pessoa
                 em flagrante delito de qualquer infracção fiscal, proceder à sua imediata detenção e
                 apreensão de todas as armas ou instrumentos que tenham servido à prática de
                 infracção e todas as mercadorias e respectivos meios de transporte. Pode também deter
@@ -345,7 +345,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
                 competente auto de notícia.
               </p>
               <p>
-                <strong className="font-extrabold">6º</strong> - Para efeito da obrigação geral da
+                <strong className="font-black">6º</strong> - Para efeito da obrigação geral da
                 fiscalização e para cumprimentos de deveres e exercício de direito os agentes da
                 Guarda-Fiscal, consideram-se como estando permanentemente no exercício das suas
                 funções e terão franca entrada em qualquer recinto fechado de qualquer natureza ou
@@ -353,7 +353,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
               </p>
             </div>
 
-            <p className="mt-[0.45cqw] text-[1.40cqw] italic font-extrabold leading-[1.21] text-[#020617] text-justify">
+            <p className="mt-[0.45cqw] text-[1.40cqw] italic font-extrabold leading-[1.21] text-black text-justify">
               As diversas autoridades civis ou militares prestarão todos os esclarecimentos e
               auxílio que por ele for requisitado a bem do serviço público e para perfeito
               desempenho das suas funções.
@@ -492,19 +492,19 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
       {/* 4. CARD TITLE & Nº / NO. ROW */}
       <div className="absolute top-[26.6%] left-[4.4%] right-[4.4%] z-20 flex items-start justify-between gap-[1.5cqw]">
         <div className="leading-none">
-          <p className="font-display text-[2.45cqw] font-extrabold tracking-[-0.01em] text-[#0B1324] uppercase whitespace-nowrap">
+          <p className="font-display text-[2.45cqw] font-extrabold tracking-[-0.01em] text-black uppercase whitespace-nowrap">
             BILHETE DE IDENTIDADE PROFISSIONAL
           </p>
-          <p className="font-display text-[1.68cqw] font-extrabold tracking-[0.01em] text-[#0F172A] uppercase mt-[0.26cqw]">
+          <p className="font-display text-[1.68cqw] font-extrabold tracking-[0.01em] text-black uppercase mt-[0.26cqw]">
             PROFESSIONAL IDENTITY CARD
           </p>
         </div>
 
         <div className="flex items-baseline gap-[0.7cqw] shrink-0 pt-[0.55cqw] pr-[2.4cqw]">
-          <span className="font-display text-[2.45cqw] font-extrabold text-[#0B1324]">
+          <span className="font-display text-[2.45cqw] font-extrabold text-black">
             Nº / NO.
           </span>
-          <span className="font-display text-[2.15cqw] font-extrabold text-[#0B1324] border-b-[0.16cqw] border-[#0B1324] pb-[0.12cqw] px-[0.25cqw] leading-none">
+          <span className="font-display text-[2.15cqw] font-extrabold text-black border-b-[0.16cqw] border-black pb-[0.12cqw] px-[0.25cqw] leading-none">
             {agent.cardNumber}
           </span>
         </div>
@@ -603,7 +603,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
 
         {/* Agent Code Text Below Portrait (Text only, no image) */}
         <div className="mt-[0.8cqw] text-center leading-none">
-          <p className="text-[1.15cqw] font-semibold text-[#1E293B] tracking-[0.01em]">
+          <p className="text-[1.15cqw] font-bold text-black tracking-[0.01em]">
             Código/Code
           </p>
           <p className="font-mono text-[1.72cqw] font-extrabold tracking-[0.06em] text-[#C81E2B] mt-[0.2cqw]">
@@ -615,31 +615,31 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
       {/* 6. RIGHT COLUMN: BILINGUAL FIELDS (UNIFIED TYPOGRAPHY) + CIVIL ID BOX */}
       <div className="absolute top-[35.5%] left-[24.8%] right-[4.4%] z-20 space-y-[0.35cqw]">
         {/* NOME / NAME */}
-        <div className="border-b-[0.11cqw] border-slate-500/70 pb-[0.22cqw]">
-          <p className="text-[1.22cqw] font-medium text-[#1E293B] uppercase leading-tight">
+        <div className="border-b-[0.12cqw] border-black pb-[0.22cqw]">
+          <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight">
             NOME / NAME:
           </p>
-          <p className="font-display text-[1.58cqw] font-extrabold text-[#0B1324] uppercase leading-tight mt-[0.1cqw] truncate">
+          <p className="font-display text-[1.58cqw] font-extrabold text-black uppercase leading-tight mt-[0.1cqw] truncate">
             {agent.fullName}
           </p>
         </div>
 
         {/* CATEGORIA / CATEGORY (Patentes) */}
-        <div className="border-b-[0.11cqw] border-slate-500/70 pb-[0.22cqw]">
-          <p className="text-[1.22cqw] font-medium text-[#1E293B] uppercase leading-tight">
+        <div className="border-b-[0.12cqw] border-black pb-[0.22cqw]">
+          <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight">
             CATEGORIA / CATEGORY:
           </p>
-          <p className="font-display text-[1.58cqw] font-extrabold text-[#0B1324] uppercase leading-tight mt-[0.1cqw] truncate">
+          <p className="font-display text-[1.58cqw] font-extrabold text-black uppercase leading-tight mt-[0.1cqw] truncate">
             {agentPatente}
           </p>
         </div>
 
         {/* FUNÇÃO / FUNCTION (Previously displayed in Categoria) */}
-        <div className="border-b-[0.11cqw] border-slate-500/70 pb-[0.22cqw]">
-          <p className="text-[1.22cqw] font-medium text-[#1E293B] uppercase leading-tight">
+        <div className="border-b-[0.12cqw] border-black pb-[0.22cqw]">
+          <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight">
             FUNÇÃO / FUNCTION:
           </p>
-          <p className="font-display text-[1.58cqw] font-extrabold text-[#0B1324] uppercase leading-tight mt-[0.1cqw] truncate">
+          <p className="font-display text-[1.58cqw] font-extrabold text-black uppercase leading-tight mt-[0.1cqw] truncate">
             {agent.rankTitle}
           </p>
         </div>
@@ -647,48 +647,48 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
         {/* DATA DE EMISSÃO / VALIDADE */}
         <div className="grid grid-cols-2 gap-[2cqw] pt-[0.02cqw]">
           <div>
-            <p className="text-[1.22cqw] font-medium text-[#1E293B] uppercase leading-tight whitespace-nowrap">
+            <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight whitespace-nowrap">
               DATA DE EMISSÃO / DATE OF ISSUE:
             </p>
-            <p className="font-display text-[1.58cqw] font-extrabold text-[#0B1324] tabular-nums leading-tight mt-[0.1cqw]">
+            <p className="font-display text-[1.58cqw] font-extrabold text-black tabular-nums leading-tight mt-[0.1cqw]">
               {issueFormatted}
             </p>
           </div>
           <div>
-            <p className="text-[1.22cqw] font-medium text-[#1E293B] uppercase leading-tight whitespace-nowrap">
+            <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight whitespace-nowrap">
               VÁLIDO ATÉ / VALID UNTIL:
             </p>
-            <p className="font-display text-[1.58cqw] font-extrabold text-[#0B1324] tabular-nums leading-tight mt-[0.1cqw]">
+            <p className="font-display text-[1.58cqw] font-extrabold text-black tabular-nums leading-tight mt-[0.1cqw]">
               {validUntilFormatted}
             </p>
           </div>
         </div>
 
         {/* ROUNDED CIVIL ID BOX */}
-        <div className="rounded-[0.9cqw] border-[0.13cqw] border-slate-500/75 bg-white/15 px-[1.15cqw] py-[0.42cqw]">
+        <div className="rounded-[0.9cqw] border-[0.14cqw] border-black bg-white/15 px-[1.15cqw] py-[0.42cqw]">
           <div className="grid grid-cols-2 gap-[2cqw]">
             <div>
-              <p className="text-[1.22cqw] font-medium text-[#1E293B] uppercase leading-tight">
+              <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight">
                 BI Nº / ID NO.:
               </p>
-              <p className="font-display text-[1.58cqw] font-extrabold text-[#0B1324] tabular-nums leading-tight mt-[0.08cqw]">
+              <p className="font-display text-[1.58cqw] font-extrabold text-black tabular-nums leading-tight mt-[0.08cqw]">
                 {biNumber}
               </p>
             </div>
             <div>
-              <p className="text-[1.22cqw] font-medium text-[#1E293B] uppercase leading-tight whitespace-nowrap">
+              <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight whitespace-nowrap">
                 EMISSÃO DO BI / DATE OF ISSUE:
               </p>
-              <p className="font-display text-[1.58cqw] font-extrabold text-[#0B1324] tabular-nums leading-tight mt-[0.08cqw]">
+              <p className="font-display text-[1.58cqw] font-extrabold text-black tabular-nums leading-tight mt-[0.08cqw]">
                 {biIssueDate}
               </p>
             </div>
           </div>
           <div className="mt-[0.28cqw] leading-[1.15]">
-            <p className="text-[1.12cqw] font-semibold text-[#0B1324] uppercase tracking-[-0.01em]">
+            <p className="text-[1.12cqw] font-bold text-black uppercase tracking-[-0.01em]">
               ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU
             </p>
-            <p className="text-[0.96cqw] font-medium text-[#1E293B] uppercase">
+            <p className="text-[0.96cqw] font-bold text-black uppercase">
               CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU
             </p>
           </div>
@@ -699,10 +699,10 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
       <div className="absolute left-[4.4%] right-[4.0%] bottom-[4.4%] z-20 flex items-end justify-between gap-[2.0cqw]">
         {/* Assinatura do Titular (below photo area on bottom-left) */}
         <div className="flex-1 min-w-0">
-          <p className="text-[1.12cqw] font-medium text-[#1E293B] uppercase leading-tight whitespace-nowrap truncate">
+          <p className="text-[1.12cqw] font-bold text-black uppercase leading-tight whitespace-nowrap truncate">
             ASSINATURA DO TITULAR / HOLDER&apos;S SIGNATURE:
           </p>
-          <div className="h-[3.5cqw] border-b-[0.13cqw] border-slate-600/75 flex items-end justify-center pb-[0.02cqw] overflow-visible">
+          <div className="h-[3.5cqw] border-b-[0.14cqw] border-black flex items-end justify-center pb-[0.02cqw] overflow-visible">
             {trimmedSignature ? (
               <img
                 src={trimmedSignature}
@@ -712,7 +712,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
             ) : (
               <span
                 style={{ fontFamily: 'var(--font-signature)' }}
-                className="text-[3.05cqw] leading-[0.82] text-[#14233C] text-center truncate"
+                className="text-[3.05cqw] leading-[0.82] text-black text-center truncate"
               >
                 {agent.fullName}
               </span>
@@ -722,13 +722,13 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
 
         {/* Assinatura do Comandante-Geral (immediately following on the same line) */}
         <div className="flex-[1.2] min-w-0">
-          <p className="text-[1.12cqw] font-medium text-[#1E293B] uppercase leading-tight whitespace-nowrap truncate">
+          <p className="text-[1.12cqw] font-bold text-black uppercase leading-tight whitespace-nowrap truncate">
             ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:
           </p>
-          <div className="h-[3.5cqw] border-b-[0.13cqw] border-slate-600/75 flex items-end justify-center pb-[0.14cqw]">
+          <div className="h-[3.5cqw] border-b-[0.14cqw] border-black flex items-end justify-center pb-[0.14cqw]">
             <span
               style={{ fontFamily: 'var(--font-signature)' }}
-              className="text-[2.55cqw] leading-none text-[#0F2A56] truncate"
+              className="text-[2.55cqw] leading-none text-black truncate"
             >
               O Comandante-Geral
             </span>

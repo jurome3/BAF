@@ -571,7 +571,7 @@ export async function renderOfficialCardToCanvas(
     ) => {
       ctx.fillStyle = '#000000';
       const numFont = `800 ${numFontPx}px "Plus Jakarta Sans", sans-serif`;
-      const bodyFont = `600 ${bodyFontPx}px "DM Sans", sans-serif`;
+      const bodyFont = `700 ${bodyFontPx}px "Plus Jakarta Sans", sans-serif`;
 
       ctx.font = numFont;
       const numW = ctx.measureText(num).width;
@@ -836,7 +836,7 @@ export async function renderOfficialCardToCanvas(
   }
 
   // Title & Nº / NO. Row
-  ctx.fillStyle = '#0B1324';
+  ctx.fillStyle = '#000000';
   ctx.font = '800 28.5px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('BILHETE DE IDENTIDADE PROFISSIONAL', 51, 200);
   ctx.font = '800 19.5px "Plus Jakarta Sans", sans-serif';
@@ -848,7 +848,7 @@ export async function renderOfficialCardToCanvas(
   const cardNumText = agent.cardNumber;
   const numWidth = ctx.measureText(cardNumText).width;
   ctx.fillText(cardNumText, cardNumRight, 206);
-  ctx.strokeStyle = '#0B1324';
+  ctx.strokeStyle = '#000000';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cardNumRight - numWidth - 4, 212);
@@ -924,8 +924,8 @@ export async function renderOfficialCardToCanvas(
   // Agent Code Text Below Portrait (Text only, no image)
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '600 13.5px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 13.5px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('Código/Code', px + pw / 2, 511);
   ctx.fillStyle = '#C81E2B';
   ctx.font = '800 20px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
@@ -937,24 +937,24 @@ export async function renderOfficialCardToCanvas(
   const rEnd = W - 51;
 
   // NOME / NAME
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 14.3px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('NOME / NAME:', rx, 246);
-  ctx.fillStyle = '#0B1324';
+  ctx.fillStyle = '#000000';
   ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(agent.fullName.toUpperCase(), rx, 267, rEnd - rx);
-  ctx.strokeStyle = 'rgba(100,116,139,0.7)';
-  ctx.lineWidth = 1.3;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(rx, 276);
   ctx.lineTo(rEnd, 276);
   ctx.stroke();
 
   // CATEGORIA / CATEGORY (Patentes)
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 14.3px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('CATEGORIA / CATEGORY:', rx, 293);
-  ctx.fillStyle = '#0B1324';
+  ctx.fillStyle = '#000000';
   ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(agentPatente.toUpperCase(), rx, 314, rEnd - rx);
   ctx.beginPath();
@@ -963,10 +963,10 @@ export async function renderOfficialCardToCanvas(
   ctx.stroke();
 
   // FUNÇÃO / FUNCTION (Cargo)
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 14.3px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('FUNÇÃO / FUNCTION:', rx, 340);
-  ctx.fillStyle = '#0B1324';
+  ctx.fillStyle = '#000000';
   ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(agent.rankTitle.toUpperCase(), rx, 361, rEnd - rx);
   ctx.beginPath();
@@ -975,74 +975,72 @@ export async function renderOfficialCardToCanvas(
   ctx.stroke();
 
   // Issue & Valid Until (Unified font sizes)
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 14.3px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('DATA DE EMISSÃO / DATE OF ISSUE:', rx, 388);
   ctx.fillText('VÁLIDO ATÉ / VALID UNTIL:', 715, 388);
 
-  ctx.fillStyle = '#0B1324';
+  ctx.fillStyle = '#000000';
   ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(issueFormatted, rx, 409);
   ctx.fillText(validUntilFormatted, 715, 409);
 
   // Rounded BI Box (y=421..505 — 16px clear above QR code)
   drawRoundedRectPath(ctx, rx, 421, rEnd - rx, 84, 11);
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(100,116,139,0.78)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 14.3px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('BI Nº / ID NO.:', rx + 14, 441);
   ctx.fillText('EMISSÃO DO BI / DATE OF ISSUE:', 715, 441);
 
-  ctx.fillStyle = '#0B1324';
+  ctx.fillStyle = '#000000';
   ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(biNumber, rx + 14, 462);
   ctx.fillText(biIssueDate, 715, 462);
 
-  ctx.font = '600 13.1px "DM Sans", sans-serif';
+  ctx.font = '700 13.1px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU', rx + 14, 483);
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 11.2px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 11.2px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU', rx + 14, 497);
 
   // Bottom Unified Row: Titular Signature (left) + Comandante-Geral Signature + Enlarged QR Code (right)
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 13px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
   ctx.fillText("ASSINATURA DO TITULAR / HOLDER'S SIGNATURE:", 51, 562, 420);
 
   if (sigImg) {
     ctx.drawImage(sigImg, 55, 567, 210, 40);
   } else {
-    ctx.fillStyle = '#14233C';
+    ctx.fillStyle = '#000000';
     ctx.font = '600 30px "Dancing Script", cursive';
     ctx.fillText(agent.fullName, 55, 602, 410);
   }
 
-  ctx.strokeStyle = 'rgba(71,85,105,0.78)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(51, 611);
   ctx.lineTo(471, 611);
   ctx.stroke();
 
   // Comandante-Geral Signature
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 13px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:', 495, 562, 500);
 
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#0F2A56';
+  ctx.fillStyle = '#000000';
   ctx.font = '600 29px "Dancing Script", cursive';
   ctx.fillText('O Comandante-Geral', 747, 602, 420);
   ctx.restore();
 
-  ctx.strokeStyle = 'rgba(71,85,105,0.78)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(495, 611);
   ctx.lineTo(995, 611);
@@ -1247,7 +1245,7 @@ export async function renderBlankTemplateToCanvas(): Promise<HTMLCanvasElement> 
   ctx.textAlign = 'left';
 
   // 4. Card Title & Blank Nº / NO. Underline
-  ctx.fillStyle = '#0B1324';
+  ctx.fillStyle = '#000000';
   ctx.font = '800 28.5px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('BILHETE DE IDENTIDADE PROFISSIONAL', 51, 200);
   ctx.font = '800 19.5px "Plus Jakarta Sans", sans-serif';
@@ -1255,7 +1253,7 @@ export async function renderBlankTemplateToCanvas(): Promise<HTMLCanvasElement> 
 
   const blankNumWidth = 175;
   const blankNumRight = VW - 79;
-  ctx.strokeStyle = '#0B1324';
+  ctx.strokeStyle = '#000000';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(blankNumRight - blankNumWidth, 212);
@@ -1270,8 +1268,8 @@ export async function renderBlankTemplateToCanvas(): Promise<HTMLCanvasElement> 
   // Blank Código/Code label below photo area (no data)
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '600 13.5px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 13.5px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('Código/Code', 158, 511);
   ctx.restore();
 
@@ -1279,11 +1277,11 @@ export async function renderBlankTemplateToCanvas(): Promise<HTMLCanvasElement> 
   const rx = 290;
   const rEnd = VW - 51;
 
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 14.3px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('NOME / NAME:', rx, 246);
-  ctx.strokeStyle = 'rgba(100,116,139,0.7)';
-  ctx.lineWidth = 1.3;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(rx, 276);
   ctx.lineTo(rEnd, 276);
@@ -1305,31 +1303,29 @@ export async function renderBlankTemplateToCanvas(): Promise<HTMLCanvasElement> 
   ctx.fillText('VÁLIDO ATÉ / VALID UNTIL:', 715, 388);
 
   drawRoundedRectPath(ctx, rx, 421, rEnd - rx, 84, 11);
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(100,116,139,0.78)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 14.3px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('BI Nº / ID NO.:', rx + 14, 441);
   ctx.fillText('EMISSÃO DO BI / DATE OF ISSUE:', 715, 441);
 
-  ctx.fillStyle = '#0B1324';
-  ctx.font = '600 13.1px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 13.1px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU', rx + 14, 483);
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 11.2px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 11.2px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU', rx + 14, 497);
 
   // 6. Unified Bottom Signature Labels & Lines (Titular left + Comandante-Geral)
-  ctx.fillStyle = '#1E293B';
-  ctx.font = '500 13px "DM Sans", sans-serif';
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
   ctx.fillText("ASSINATURA DO TITULAR / HOLDER'S SIGNATURE:", 51, 562, 324);
 
-  ctx.strokeStyle = 'rgba(71,85,105,0.78)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(51, 611);
   ctx.lineTo(375, 611);

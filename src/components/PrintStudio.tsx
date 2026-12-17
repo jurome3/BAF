@@ -372,15 +372,24 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
     }
   };
 
-  // Build full print queue (members x copies) for native print inside .print-container
-  const printJobs: { member: CardMember; key: string; isCurrentPreview: boolean }[] = [];
-  members.forEach((member, mIdx) => {
+  // Build flat print pages (1 CR-80 face per page: Front = Pág. 1, Back = Pág. 2)
+  const printPages: { member: CardMember; face: 'front' | 'back'; key: string }[] = [];
+  members.forEach((member) => {
     for (let copy = 0; copy < copies; copy++) {
-      printJobs.push({
-        member,
-        key: `${member.id}-copy-${copy}`,
-        isCurrentPreview: mIdx === currentIndex && copy === 0,
-      });
+      if (printSide === 'front' || printSide === 'both') {
+        printPages.push({
+          member,
+          face: 'front',
+          key: `${member.id}-copy-${copy}-front`,
+        });
+      }
+      if (printSide === 'back' || printSide === 'both') {
+        printPages.push({
+          member,
+          face: 'back',
+          key: `${member.id}-copy-${copy}-back`,
+        });
+      }
     }
   });
 
@@ -509,7 +518,7 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Estúdio de Impressão CR-80"
-      className="fixed inset-0 z-[100] bg-indigo-950/95 backdrop-blur-md flex flex-col lg:flex-row h-[100dvh] overflow-hidden print:block print:static print:inset-auto print:h-auto print:bg-white print:backdrop-blur-none print:overflow-visible"
+      className="cr80-print-root fixed inset-0 z-[100] bg-indigo-950/95 backdrop-blur-md flex flex-col lg:flex-row h-[100dvh] overflow-hidden print:block print:static print:inset-auto print:h-auto print:bg-white print:backdrop-blur-none print:overflow-visible"
     >
       {/* MOBILE COMPACT TOP HEADER (< lg, h-12) */}
       <header className="no-print lg:hidden h-12 shrink-0 px-2 border-b border-indigo-800/70 bg-indigo-950/90 text-white flex items-center justify-between gap-2">
@@ -604,6 +613,14 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
                 </button>
               ))}
             </div>
+            {printSide === 'both' && (
+              <p className="text-[11px] leading-snug text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-2">
+                Se a Zebra imprimir <strong>2 cartões separados</strong>, ative{' '}
+                <strong>Frente e Verso / Ambos os lados (Duplex)</strong> nas{' '}
+                <strong>Preferências de Impressão</strong> da Zebra ZC300 no Windows (ou use{' '}
+                <strong>Frente</strong> e depois <strong>Verso</strong> no mesmo cartão).
+              </p>
+            )}
           </div>
 
           {/* Copies Counter */}
@@ -775,17 +792,17 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
                   />
                 </div>
 
-                {/* Native Print Queue (all selected members × copies rendered at physical 85.6mm × 53.98mm) */}
-                <div className="hidden print:block">
-                  {printJobs.map((job, idx) => (
+                {/* Native Print Queue (each CR-80 face rendered as an isolated 85.6mm × 53.95mm page) */}
+                <div className="hidden print:block cr80-print-queue">
+                  {printPages.map((page, idx) => (
                     <div
-                      key={job.key}
-                      className={idx < printJobs.length - 1 ? 'cr80-page-break' : ''}
+                      key={page.key}
+                      className={idx < printPages.length - 1 ? 'cr80-page-break' : ''}
                     >
                       <MemberCard
-                        member={job.member}
+                        member={page.member}
                         config={config}
-                        side={printSide}
+                        side={page.face}
                         fitContainer={false}
                       />
                     </div>
@@ -830,6 +847,13 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
                   </button>
                 ))}
               </div>
+              {printSide === 'both' && (
+                <p className="text-[11px] leading-snug text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-2">
+                  Se imprimir <strong>2 cartões separados</strong>, ative{' '}
+                  <strong>Duplex / Ambos os lados</strong> nas Preferências da Zebra ZC300 no
+                  Windows (ou imprima <strong>Frente</strong> e depois <strong>Verso</strong>).
+                </p>
+              )}
             </div>
 
             {/* Mobile Copies Counter */}
@@ -912,7 +936,7 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
         <footer className="no-print hidden lg:flex h-11 shrink-0 px-6 border-t border-indigo-800/60 bg-indigo-950/60 text-indigo-200 text-xs font-mono items-center justify-between">
           <span>CR-80 85.6mm × 53.98mm · 300 DPI</span>
           <span>
-            {members.length} cartão(ões) · {copies} cópia(s) ·{' '}
+            {members.length} cartão(ões) · {copies} cópia(s) · {printPages.length} página(s) ·{' '}
             {printSide === 'both' ? 'Frente & Verso' : printSide === 'front' ? 'Frente' : 'Verso'}
           </span>
         </footer>
