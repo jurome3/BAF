@@ -67,6 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navContainerRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
   const suppressClickRef = useRef<boolean>(false);
+  const hoveredViewRef = useRef<AppView | null>(null);
   const dragRef = useRef<{
     active: boolean;
     isMouse: boolean;
@@ -128,11 +129,60 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [activeView]);
 
   useEffect(() => {
+    hoveredViewRef.current = hoveredView;
+  }, [hoveredView]);
+
+  useEffect(() => {
     if (!isMobileOpen) {
       setDrawerDragX(0);
       setIsDraggingDrawer(false);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setHoveredView(null);
+        onPreviewView(null);
+      }
     }
-  }, [isMobileOpen]);
+  }, [isMobileOpen, onPreviewView]);
+
+  const setPreviewItem = (id: AppView | null) => {
+    if (hoveredViewRef.current === id) return;
+    hoveredViewRef.current = id;
+    setHoveredView(id);
+    onPreviewView(id);
+  };
+
+  const closeMobileDrawer = () => {
+    setPreviewItem(null);
+    onCloseMobile();
+  };
+
+  const findNavIdAtClientY = (clientY: number): AppView | null => {
+    const container = navContainerRef.current;
+    if (!container) return null;
+    const containerRect = container.getBoundingClientRect();
+    if (clientY < containerRect.top - 12 || clientY > containerRect.bottom + 12) {
+      return null;
+    }
+
+    let bestId: AppView | null = null;
+    let bestDistance = Infinity;
+
+    for (const [id, el] of Object.entries(itemRefs.current)) {
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.height === 0) continue;
+      if (clientY >= rect.top && clientY <= rect.bottom) {
+        return id as AppView;
+      }
+      const center = rect.top + rect.height / 2;
+      const dist = Math.abs(clientY - center);
+      if (dist <= rect.height / 2 + 8 && dist < bestDistance) {
+        bestDistance = dist;
+        bestId = id as AppView;
+      }
+    }
+
+    return bestId;
+  };
 
   const measureIndicator = () => {
     const container = navContainerRef.current;
@@ -158,7 +208,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, [highlightedNavId, deptsOpen]);
 
-  // Unified Mouse + Touch drag handler for vertical menu scroll & horizontal swipe-to-close
+  // Unified Mouse + Touch/Pen handler for finger/mouse scrubbing, scroll, and horizontal swipe-to-close
   useEffect(() => {
     const handlePointerMove = (ev: PointerEvent) => {
       const state = dragRef.current;
@@ -168,9 +218,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       const dy = ev.clientY - state.startY;
 
       if (state.mode === 'undecided') {
-        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
           state.hasMoved = true;
-          if (isMobileOpen && dx < -8 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          if (isMobileOpen && dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.3) {
             state.mode = 'horizontal';
             setIsDraggingDrawer(true);
           } else if (state.inNav) {
@@ -181,8 +231,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       if (state.mode === 'horizontal' && isMobileOpen) {
         setDrawerDragX(Math.min(0, dx));
-      } else if (state.mode === 'vertical' && state.isMouse && navContainerRef.current) {
-        navContainerRef.current.scrollTop = state.startScrollTop - dy;
+      } else if (state.mode === 'vertical') {
+        const navEl = navContainerRef.current;
+        if (!state.isMouse) {
+          const hitId = findNavIdAtClientY(ev.clientY);
+          if (hitId) {
+            setPreviewItem(hitId);
+          }
+          // Auto-scroll gently if nav overflows on very short screens
+          if (navEl && navEl.scrollHeight > navEl.clientHeight + 4) {
+            const rect = navEl.getBoundingClientRect();
+            if (ev.clientY < rect.top + 32) {
+              navEl.scrollTop -= 8;
+            } else if (ev.clientY > rect.bottom - 32) {
+              navEl.scrollTop += 8;
+            }
+          }
+        } else if (navEl) {
+          navEl.scrollTop = state.startScrollTop - dy;
+        }
       }
     };
 
@@ -195,11 +262,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         suppressClickRef.current = true;
         window.setTimeout(() => {
           suppressClickRef.current = false;
-        }, 90);
+        }, 70);
       }
 
       if (state.mode === 'horizontal' && isMobileOpen) {
         if (dx < -55) {
+          setPreviewItem(null);
           onCloseMobile();
         }
         setDrawerDragX(0);
@@ -221,6 +289,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const handleAsidePointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    // On touch/pen tablets or touch laptops >= 1024px, touching the collapsed rail expands it
+    if (e.pointerType !== 'mouse' && window.innerWidth >= 1024 && !isExpanded) {
+      onExpandChange(true);
+    }
+
     const navEl = navContainerRef.current;
     const inNav = !!(navEl && navEl.contains(e.target as Node));
     if (!inNav && !isMobileOpen) return;
@@ -237,18 +311,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
     };
   };
 
-  // Desktop hover-to-open & click-to-pin
-  const handleDesktopMouseEnterItem = (id: AppView) => {
-    if (window.innerWidth < 1024) return;
-    setHoveredView(id);
-    onPreviewView(id);
+  // Hover-to-preview on any device with pointer/mouse + leave reset
+  const handlePointerEnterItem = (id: AppView, pointerType: string) => {
+    if (pointerType !== 'mouse') return;
+    setPreviewItem(id);
   };
 
-  const handleDesktopSidebarLeave = () => {
-    if (window.innerWidth < 1024) return;
-    setHoveredView(null);
-    onPreviewView(null);
-    onExpandChange(false);
+  const handleSidebarLeave = () => {
+    setPreviewItem(null);
+    if (window.innerWidth >= 1024) {
+      onExpandChange(false);
+    }
   };
 
   const avatarSrc =
@@ -272,11 +345,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         }}
         data-nav-id={item.id}
         type="button"
-        onMouseEnter={() => handleDesktopMouseEnterItem(item.id)}
+        onPointerEnter={(e) => handlePointerEnterItem(item.id, e.pointerType)}
         onClick={() => {
           if (suppressClickRef.current) return;
-          setHoveredView(null);
-          onPreviewView(null);
+          setPreviewItem(null);
           onSelectView(item.id);
           if (isMobileOpen) onCloseMobile();
         }}
@@ -309,17 +381,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div
-          onClick={onCloseMobile}
+          onClick={closeMobileDrawer}
           className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-xs lg:hidden transition-opacity"
         />
       )}
 
       <aside
         onPointerDown={handleAsidePointerDown}
-        onMouseEnter={() => {
-          if (window.innerWidth >= 1024) onExpandChange(true);
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse' && window.innerWidth >= 1024) {
+            onExpandChange(true);
+          }
         }}
-        onMouseLeave={handleDesktopSidebarLeave}
+        onMouseLeave={handleSidebarLeave}
         style={{
           transform: isMobileOpen && drawerDragX < 0 ? `translateX(${drawerDragX}px)` : undefined,
           transition: isDraggingDrawer
@@ -338,7 +412,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (isMobileOpen) onCloseMobile();
+                if (isMobileOpen) closeMobileDrawer();
                 else onExpandChange(false);
               }}
               aria-label={isMobileOpen ? 'Fechar menu' : 'Recolher menu'}
@@ -352,6 +426,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={() => {
               if (suppressClickRef.current) return;
+              setPreviewItem(null);
               onSelectView('dashboard');
               if (isMobileOpen) onCloseMobile();
             }}
@@ -394,7 +469,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }
           }}
           style={{ WebkitOverflowScrolling: 'touch' }}
-          className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y cursor-grab active:cursor-grabbing no-scrollbar py-2 pl-2.5 pr-0"
+          className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-none cursor-grab active:cursor-grabbing no-scrollbar py-2 pl-2.5 pr-0"
         >
           {/* Single Curved Sliding Active Cutout anchored right-0 */}
           {indicatorVisible && (
@@ -474,7 +549,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="shrink-0 border-t border-white/10 p-3 space-y-2.5 bg-[#0E161D]">
           {showLabel && hoveredView && hoveredView !== pinnedView && (
             <p className="text-[11px] text-slate-400 text-center whitespace-nowrap">
-              Clique para fixar esta vista
+              {isMobileOpen ? 'Toque para fixar esta vista' : 'Clique para fixar esta vista'}
             </p>
           )}
 

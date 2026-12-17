@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   ArrowLeft,
   Award,
   BookmarkCheck,
@@ -8,7 +9,6 @@ import {
   Camera,
   Check,
   CheckCircle2,
-  ChevronsUp,
   Cloud,
   CreditCard,
   Droplets,
@@ -23,11 +23,10 @@ import {
   RefreshCw,
   RotateCw,
   Save,
-  ShieldCheck,
+  Shield,
   Trash2,
   Upload,
   User,
-  Users,
   X,
 } from 'lucide-react';
 import {
@@ -35,18 +34,19 @@ import {
   AgentStatus,
   BLOOD_TYPES,
   BloodType,
-  DEPARTMENT_LABELS,
-  DepartmentId,
   PATENTE_OPTIONS,
-  RANK_TITLES_BY_CATEGORY,
-  RankCategory,
 } from '../types/dga';
 import { GB_CREST_URL, OfficialDGACard } from './OfficialDGACard';
 import {
   generateNextAgentCode,
   generateNextCardNumber,
+  getAgentBiIssueDate,
+  getAgentBiNumber,
   getAgentCode,
+  getAgentCondolenceNote,
+  getAgentDeceasedDate,
   getAgentPatente,
+  getAgentReserveDate,
 } from '../utils/offlineStore';
 import { removePortraitBackgroundToPng } from '../utils/transparentPortrait';
 import { GoogleDrivePickerPanel } from './GoogleDrivePickerPanel';
@@ -65,10 +65,33 @@ interface AgentFormViewProps {
   onSave: (agent: Agent) => void;
 }
 
-const DRAFT_STORAGE_KEY = 'baf_gw_agent_form_draft_v1';
+const DRAFT_STORAGE_KEY = 'baf_gw_agent_form_draft_v2';
 
 async function applyStudioBackgroundCleanup(dataUrl: string): Promise<string> {
   return removePortraitBackgroundToPng(dataUrl);
+}
+
+function getInitialFuncao(
+  agent?: Agent | null,
+  savedDraft?: Record<string, string> | null
+): string {
+  if (agent) {
+    const title = (agent.rankTitle || '').trim();
+    const role = (agent.operationalRole || '').trim();
+    if (title && role && role.toLowerCase() !== title.toLowerCase()) {
+      return `${title} — ${role}`;
+    }
+    return title || role;
+  }
+  return savedDraft?.funcao || '';
+}
+
+function normalizeIsoDateForInput(value?: string, fallback = '2022-04-20'): string {
+  if (!value) return fallback;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const brMatch = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (brMatch) return `${brMatch[3]}-${brMatch[2]}-${brMatch[1]}`;
+  return fallback;
 }
 
 export const AgentFormView: React.FC<AgentFormViewProps> = ({
@@ -101,11 +124,8 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
   const [fullName, setFullName] = useState(
     existingAgent?.fullName || savedDraft?.fullName || ''
   );
-  const [operationalRole, setOperationalRole] = useState(
-    existingAgent?.operationalRole || savedDraft?.operationalRole || ''
-  );
-  const [postLocation, setPostLocation] = useState(
-    existingAgent?.postLocation || savedDraft?.postLocation || 'Sede Central — Bissau'
+  const [patente, setPatente] = useState(
+    existingAgent ? getAgentPatente(existingAgent) : savedDraft?.patente || '1º Sargento'
   );
   const [bloodType, setBloodType] = useState<BloodType>(
     existingAgent?.bloodType || (savedDraft?.bloodType as BloodType) || 'O+'
@@ -123,38 +143,49 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
     }
     return '2030-01-01';
   });
+  const [funcao, setFuncao] = useState(() => getInitialFuncao(existingAgent, savedDraft));
+  const [postLocation, setPostLocation] = useState(
+    existingAgent?.postLocation || savedDraft?.postLocation || 'Sede Central — Bissau'
+  );
   const [biNumber, setBiNumber] = useState(
-    existingAgent?.biNumber || savedDraft?.biNumber || '000332892'
+    existingAgent ? getAgentBiNumber(existingAgent) : savedDraft?.biNumber || '000332892'
   );
   const [biIssueDate, setBiIssueDate] = useState(
-    existingAgent?.biIssueDate || savedDraft?.biIssueDate || '2022-04-20'
+    existingAgent
+      ? normalizeIsoDateForInput(existingAgent.biIssueDate || getAgentBiIssueDate(existingAgent))
+      : savedDraft?.biIssueDate || '2022-04-20'
   );
-  const [department, setDepartment] = useState<DepartmentId>(
-    existingAgent?.department || (savedDraft?.department as DepartmentId) || 'DIRECAO_GERAL'
-  );
-  const [rankCategory, setRankCategory] = useState<RankCategory>(
-    existingAgent?.rankCategory ||
-      (savedDraft?.rankCategory as RankCategory) ||
-      'Verificadores e Fiscais'
-  );
-  const [rankTitle, setRankTitle] = useState(
-    existingAgent?.rankTitle ||
-      savedDraft?.rankTitle ||
-      RANK_TITLES_BY_CATEGORY['Verificadores e Fiscais'][0]
-  );
-  const [patente, setPatente] = useState(
-    existingAgent ? getAgentPatente(existingAgent) : savedDraft?.patente || '1º Sargento'
-  );
-  const [status, setStatus] = useState<AgentStatus>(existingAgent?.status || 'ATIVO');
-  const [notes, setNotes] = useState(existingAgent?.notes || '');
   const [photoUrl, setPhotoUrl] = useState(existingAgent?.photoUrl || '');
   const [signatureUrl, setSignatureUrl] = useState(existingAgent?.signatureUrl || '');
+  const [status, setStatus] = useState<AgentStatus>(existingAgent?.status || 'ATIVO');
+  const [reserveDate, setReserveDate] = useState(() => {
+    const existing = existingAgent ? getAgentReserveDate(existingAgent) : '';
+    return existing ? normalizeIsoDateForInput(existing) : new Date().toISOString().slice(0, 10);
+  });
+  const [deceasedDate, setDeceasedDate] = useState(() => {
+    const existing = existingAgent ? getAgentDeceasedDate(existingAgent) : '';
+    return existing ? normalizeIsoDateForInput(existing) : new Date().toISOString().slice(0, 10);
+  });
+  const [condolenceNote, setCondolenceNote] = useState(() =>
+    existingAgent ? getAgentCondolenceNote(existingAgent) : ''
+  );
   const [processingPhoto, setProcessingPhoto] = useState(false);
   const [draftFeedback, setDraftFeedback] = useState(false);
 
-  // File upload refs
+  // File & camera upload refs
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const sigUploadRef = useRef<HTMLInputElement | null>(null);
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+
+  // Camera capture modal state
+  const [cameraModalOpen, setCameraModalOpen] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'environment' : 'user'
+  );
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraError, setCameraError] = useState('');
 
   // Signature pad & modal state
   const sigCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -172,22 +203,146 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
   const [previewCardSide, setPreviewCardSide] = useState<'front' | 'back'>('front');
 
   useEffect(() => {
-    const validTitles = RANK_TITLES_BY_CATEGORY[rankCategory];
-    if (!validTitles.includes(rankTitle)) {
-      setRankTitle(validTitles[0]);
-    }
-  }, [rankCategory]);
-
-  useEffect(() => {
     const unsubscribe = initGoogleAuth();
     return () => {
       unsubscribe();
     };
   }, []);
 
+  const stopCameraStream = () => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = null;
+    }
+    if (cameraVideoRef.current) {
+      cameraVideoRef.current.srcObject = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!cameraModalOpen) {
+      stopCameraStream();
+      setCameraReady(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCameraError('');
+    setCameraReady(false);
+
+    const startCamera = async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (!cancelled) {
+          setCameraError(
+            'A câmara direta não está disponível neste navegador. Utilize o botão abaixo para abrir a câmara do dispositivo.'
+          );
+        }
+        return;
+      }
+
+      try {
+        stopCameraStream();
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: cameraFacing },
+              width: { ideal: 900 },
+              height: { ideal: 1200 },
+            },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        }
+
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+
+        cameraStreamRef.current = stream;
+        if (cameraVideoRef.current) {
+          cameraVideoRef.current.srcObject = stream;
+          await cameraVideoRef.current.play().catch(() => undefined);
+        }
+        setCameraReady(true);
+      } catch {
+        if (!cancelled) {
+          setCameraError(
+            'Não foi possível aceder à câmara. Autorize a permissão no navegador ou abra a câmara nativa abaixo.'
+          );
+        }
+      }
+    };
+
+    void startCamera();
+
+    return () => {
+      cancelled = true;
+      stopCameraStream();
+    };
+  }, [cameraModalOpen, cameraFacing]);
+
+  const openCameraModal = () => {
+    setCameraError('');
+    setCameraModalOpen(true);
+  };
+
+  const closeCameraModal = () => {
+    stopCameraStream();
+    setCameraModalOpen(false);
+  };
+
+  const handleCaptureCameraPhoto = async () => {
+    const video = cameraVideoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const targetRatio = 3 / 4;
+    let sx = 0;
+    let sy = 0;
+    let sw = vw;
+    let sh = vh;
+
+    if (vw / vh > targetRatio) {
+      sw = Math.round(vh * targetRatio);
+      sx = Math.round((vw - sw) / 2);
+    } else {
+      sh = Math.round(vw / targetRatio);
+      sy = Math.round((vh - sh) / 2);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 960;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (cameraFacing === 'user') {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+    const capturedDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    closeCameraModal();
+
+    setProcessingPhoto(true);
+    const cleaned = await applyStudioBackgroundCleanup(capturedDataUrl);
+    setPhotoUrl(cleaned);
+    setProcessingPhoto(false);
+  };
+
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (cameraModalOpen) closeCameraModal();
     const reader = new FileReader();
     reader.onload = async () => {
       if (typeof reader.result === 'string') {
@@ -321,15 +476,18 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
     setPhotoSourceModalOpen(false);
   };
 
+  const preservedDept = existingAgent?.department || 'DIRECAO_GERAL';
+  const preservedRankCategory = existingAgent?.rankCategory || 'Verificadores e Fiscais';
+
   const previewAgent: Agent = {
     id: existingAgent?.id || 'preview-agent',
     cardNumber: cardNumber.trim().toUpperCase() || 'BAF-2026-0000',
     agentCode: agentCode.trim().toUpperCase() || 'F04629',
     fullName: fullName.trim() || 'NOME COMPLETO DO AGENTE',
-    operationalRole: operationalRole.trim() || rankTitle,
-    department,
-    rankCategory,
-    rankTitle,
+    operationalRole: '',
+    department: preservedDept,
+    rankCategory: preservedRankCategory,
+    rankTitle: funcao.trim() || 'Agente da Brigada de Acção Fiscal',
     patente,
     bloodType,
     issueDate,
@@ -341,11 +499,7 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
     signatureUrl: signatureUrl || undefined,
     postLocation: postLocation.trim() || 'Sede Central — Bissau',
     nfcTagId: existingAgent?.nfcTagId || 'NFC-BAF-0000',
-    accessLevel:
-      existingAgent?.accessLevel ||
-      (rankCategory === 'Quadros Superiores'
-        ? 'Nível I — Acesso Institucional'
-        : 'Nível II — Operacional BAF'),
+    accessLevel: existingAgent?.accessLevel || 'Nível II — Operacional BAF',
     createdAt: existingAgent?.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     missionHistory: existingAgent?.missionHistory || [],
@@ -360,17 +514,14 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
           cardNumber,
           agentCode,
           fullName,
-          operationalRole,
-          postLocation,
+          patente,
           bloodType,
           issueDate,
           validUntil,
+          funcao,
+          postLocation,
           biNumber,
           biIssueDate,
-          department,
-          rankCategory,
-          rankTitle,
-          patente,
         })
       );
       setDraftFeedback(true);
@@ -391,46 +542,90 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
     }
 
     const now = new Date().toISOString();
+    const todayIso = now.slice(0, 10);
+    const cleanedFuncao = funcao.trim() || 'Agente da Brigada de Acção Fiscal';
+    const cleanedPost = postLocation.trim() || 'Sede Central — Bissau';
+    const effectiveStatus: AgentStatus = isEditing ? status : 'ATIVO';
+    const effectiveReserveDate =
+      effectiveStatus === 'RESERVA' ? reserveDate || todayIso : existingAgent?.reserveDate;
+    const effectiveDeceasedDate =
+      effectiveStatus === 'FALECIDO' ? deceasedDate || todayIso : existingAgent?.deceasedDate;
+    const cleanedCondolence =
+      effectiveStatus === 'FALECIDO' ? condolenceNote.trim() : existingAgent?.condolenceNote;
+
+    const baseDocs = (existingAgent?.documents || []).filter((doc) => {
+      if (effectiveStatus === 'RESERVA' && doc.code === 'RESERVA-DATA') return false;
+      if (effectiveStatus === 'FALECIDO' && doc.code === 'OBITO-DATA') return false;
+      return true;
+    });
+
+    const nextDocuments =
+      effectiveStatus === 'RESERVA' && effectiveReserveDate
+        ? [
+            {
+              id: `doc-res-${Date.now()}`,
+              title: 'Passagem à Reserva',
+              type: 'Reserva',
+              date: effectiveReserveDate,
+              code: 'RESERVA-DATA',
+            },
+            ...baseDocs,
+          ]
+        : effectiveStatus === 'FALECIDO' && effectiveDeceasedDate
+          ? [
+              {
+                id: `doc-obito-${Date.now()}`,
+                title: 'Registo de Falecimento (Em Memória)',
+                type: 'Honra',
+                date: effectiveDeceasedDate,
+                code: 'OBITO-DATA',
+              },
+              ...baseDocs,
+            ]
+          : baseDocs;
+
     const saved: Agent = {
       id: existingAgent?.id || `dga-ag-${Date.now()}`,
       cardNumber: cardNumber.trim().toUpperCase(),
       agentCode: agentCode.trim().toUpperCase() || generateNextAgentCode(allAgents),
       fullName: fullName.trim(),
-      operationalRole: operationalRole.trim() || 'Agente da Brigada de Acção Fiscal',
-      department,
-      rankCategory,
-      rankTitle,
+      operationalRole: existingAgent?.operationalRole || '',
+      department: preservedDept,
+      rankCategory: preservedRankCategory,
+      rankTitle: cleanedFuncao,
       patente,
       bloodType,
       issueDate,
       validUntil,
       biNumber: biNumber.trim() || '000332892',
       biIssueDate: biIssueDate || '2022-04-20',
-      status: isEditing ? status : 'ATIVO',
+      status: effectiveStatus,
       photoUrl,
       signatureUrl: signatureUrl || undefined,
-      postLocation: postLocation.trim() || 'Sede Central — Bissau',
+      postLocation: cleanedPost,
       nfcTagId:
         existingAgent?.nfcTagId ||
-        `NFC-BAF-${Math.floor(1000 + Math.random() * 9000)}-${department.slice(0, 2)}`,
-      accessLevel:
-        existingAgent?.accessLevel ||
-        (rankCategory === 'Quadros Superiores'
-          ? 'Nível I — Acesso Institucional'
-          : 'Nível II — Operacional BAF'),
-      notes: isEditing ? notes.trim() : undefined,
+        `NFC-BAF-${Math.floor(1000 + Math.random() * 9000)}-${preservedDept.slice(0, 2)}`,
+      accessLevel: existingAgent?.accessLevel || 'Nível II — Operacional BAF',
+      notes:
+        effectiveStatus === 'FALECIDO'
+          ? cleanedCondolence || existingAgent?.notes
+          : existingAgent?.notes,
+      reserveDate: effectiveReserveDate,
+      deceasedDate: effectiveDeceasedDate,
+      condolenceNote: cleanedCondolence || undefined,
       createdAt: existingAgent?.createdAt || now,
       updatedAt: now,
       missionHistory: existingAgent?.missionHistory || [
         {
           id: `m-${Date.now()}`,
-          post: postLocation.trim() || 'Sede Central — Bissau',
-          role: operationalRole.trim() || rankTitle,
+          post: cleanedPost,
+          role: cleanedFuncao,
           startDate: issueDate,
           status: 'EM_CURSO',
         },
       ],
-      documents: existingAgent?.documents || [],
+      documents: nextDocuments,
     };
     onSave(saved);
   };
@@ -458,7 +653,7 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
         </div>
 
         {/* Sticky Institutional Header Bar */}
-        <div className="bg-white/95 backdrop-blur-xl border-b border-slate-200/90 px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+        <div className="bg-white/95 backdrop-blur-xl border-b border-slate-200/90 px-[10px] py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -476,12 +671,6 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
             />
 
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-slate-500 truncate">
-                BAF Guiné-Bissau / Gestão de Efetivo /{' '}
-                <span className="text-[#0F2A56] font-semibold">
-                  {isEditing ? 'Editar Registo' : 'Novo Registo'}
-                </span>
-              </p>
               <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#0F2A56] leading-tight truncate">
                 {isEditing ? 'Modificar Agente' : 'Novo Registo de Agente'}
               </h1>
@@ -492,11 +681,11 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
             </div>
           </div>
 
-          <div className="hidden md:flex items-center gap-2 shrink-0">
+          <div className={`${isEditing ? 'flex' : 'hidden md:flex'} items-center gap-2 shrink-0`}>
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer"
+              className="px-3.5 sm:px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer"
             >
               Cancelar
             </button>
@@ -512,7 +701,9 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
             )}
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-[#0F2A56] hover:bg-[#16386F] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              className={`${
+                isEditing ? 'hidden md:flex' : 'flex'
+              } px-4 py-2 rounded-xl bg-[#0F2A56] hover:bg-[#16386F] text-white text-xs font-bold items-center gap-1.5 shadow-xs transition cursor-pointer`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{isEditing ? 'Confirmar Alterações' : 'Guardar e Emitir Registo'}</span>
@@ -521,77 +712,148 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
         </div>
       </div>
 
-      {/* Main 2-Column Content */}
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 pb-28">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT 8 COLUMNS */}
-          <div className="lg:col-span-8 space-y-6">
-            {/* SECTION 1: Identificação e Dados Oficiais (Soft Ice-Blue Card) */}
-            <div className="bg-[#F2F7FD] rounded-2xl border border-[#D4E2F3] p-5 sm:p-6 shadow-xs space-y-5">
+      {/* Main 2-Column Content (10px Outer Margin, Zero Internal Side Padding) */}
+      <div className="flex-1 w-full px-[10px] py-[10px] pb-28">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* LEFT 8 COLUMNS: Compact Photo at Top -> Info Form -> Signature */}
+          <div className="lg:col-span-8 space-y-4">
+            {/* SECTION 0: Fotografia Oficial (Compact at the Top — Warm Gold-Ivory Card) */}
+            <div className="bg-[#FDF8EA] rounded-none border-y border-[#EDE0BA] px-0 py-3.5 shadow-xs">
+              <div className="flex items-center gap-3.5 sm:gap-4">
+                {/* Compact 3:4 Portrait Thumbnail — Click Opens Camera */}
+                <div
+                  onClick={openCameraModal}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openCameraModal();
+                    }
+                  }}
+                  aria-label="Abrir câmara para fotografar o agente"
+                  title="Clique para abrir a câmara e fotografar"
+                  className="relative w-[84px] h-[108px] sm:w-[96px] sm:h-[124px] rounded-xl overflow-hidden bg-[#F7F1DF] border border-[#E3D3A4] cursor-pointer hover:border-[#B8860B] transition shrink-0"
+                >
+                  {photoUrl ? (
+                    <>
+                      <img
+                        src={photoUrl}
+                        alt="Pré-visualização biométrica"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-top"
+                      />
+                      <span className="absolute bottom-1 right-1 w-6 h-6 rounded-full bg-[#0F2A56]/85 text-white flex items-center justify-center shadow-xs">
+                        <Camera className="w-3 h-3" />
+                      </span>
+                    </>
+                  ) : (
+                    <div className="relative w-full h-full flex flex-col items-center justify-center p-2 text-center">
+                      <span className="absolute top-1.5 left-1.5 w-3 h-3 border-t-2 border-l-2 border-[#C5AF78] rounded-tl-xs" />
+                      <span className="absolute top-1.5 right-1.5 w-3 h-3 border-t-2 border-r-2 border-[#C5AF78] rounded-tr-xs" />
+                      <span className="absolute bottom-1.5 left-1.5 w-3 h-3 border-b-2 border-l-2 border-[#C5AF78] rounded-bl-xs" />
+                      <span className="absolute bottom-1.5 right-1.5 w-3 h-3 border-b-2 border-r-2 border-[#C5AF78] rounded-br-xs" />
+
+                      <div className="w-7 h-7 rounded-lg bg-[#9F7A28] text-white flex items-center justify-center mb-1 shadow-2xs">
+                        <Camera className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="text-[10px] font-bold text-[#7A6127] leading-tight">
+                        Câmara
+                      </span>
+                    </div>
+                  )}
+
+                  {processingPhoto && (
+                    <div className="absolute inset-0 z-30 bg-white/85 backdrop-blur-xs flex items-center justify-center">
+                      <RefreshCw className="w-5 h-5 text-[#0F2A56] animate-spin" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Hidden Inputs: Local File Picker & Native Mobile Camera Fallback */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+
+                {/* Compact Right Info + Action Buttons (Carregar & Drive) */}
+                <div className="flex-1 min-w-0 space-y-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[#F8E9BE] text-[#A87508] flex items-center justify-center shrink-0">
+                      <Camera className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="font-display text-sm sm:text-base font-extrabold text-[#0F2A56] leading-tight">
+                        Fotografia Oficial
+                      </h2>
+                      <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 leading-snug">
+                        Toque na moldura para fotografar com a câmara
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="h-8 px-3.5 rounded-xl bg-[#9F7A28] hover:bg-[#8A681F] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Carregar</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openPhotoSourceModal('DRIVE')}
+                      className="h-8 px-3.5 rounded-xl bg-white hover:bg-[#EEF4FC] border border-[#DEC98C] text-[#0F2A56] text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer"
+                    >
+                      <HardDrive className="w-3.5 h-3.5 text-[#1A56DB]" />
+                      <span>Drive</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* SECTION 1: Informações do Agente (Soft Ice-Blue Card — Original M3 Model) */}
+            <div className="bg-[#F2F7FD] rounded-none border-y border-[#D4E2F3] px-0 py-4 sm:py-5 shadow-xs space-y-5">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#D9E8FA] text-[#1A5BA8] flex items-center justify-center shrink-0">
                   <FileBadge className="w-5 h-5" />
                 </div>
                 <div>
                   <h2 className="font-display text-base font-extrabold text-[#0F2A56]">
-                    Identificação e Dados Oficiais
+                    Informações do Agente
                   </h2>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Informação impressa diretamente no cartão de identificação oficial da BAF.
+                    Dados oficiais apresentados no dossier e no cartão da BAF.
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                {/* N.º de Cartão */}
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] rounded-xs bg-gradient-to-b from-[#F2F7FD] to-[#E7EFF9] group-focus-within:to-white">
-                    N.º de Cartão *
-                  </label>
-                  <div className="flex items-center h-[52px] bg-[#E7EFF9] rounded-[12px] border border-[#79747E]/55 px-3.5 focus-within:bg-white focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
-                    <Lock className="w-[18px] h-[18px] text-[#49454F] mr-2.5 shrink-0" />
-                    <input
-                      type="text"
-                      required
-                      value={cardNumber}
-                      onChange={(e) => setCardNumber(e.target.value)}
-                      className="w-full bg-transparent font-mono text-sm font-bold text-[#0F2A56] focus:outline-none"
-                    />
-                    <span className="ml-2 w-5 h-5 rounded-full bg-[#1A56DB] text-white flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3" />
-                    </span>
-                  </div>
-                </div>
-
-                {/* Código do Agente */}
-                <div className="group relative">
+              {/* 2-Column Grid (N.º Cartão -> Válido Até always in 2x3 grid) */}
+              <div className="grid grid-cols-2 gap-x-2.5 sm:gap-x-4 gap-y-4 pt-1">
+                {/* Nome (Full Width) */}
+                <div className="col-span-2 group relative">
                   <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
-                    Código do Agente (Código/Code) *
-                  </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
-                    <KeyRound className="w-[18px] h-[18px] text-[#C81E2B] mr-2.5 shrink-0" />
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ex.: F04629"
-                      value={agentCode}
-                      onChange={(e) => setAgentCode(e.target.value)}
-                      className="w-full bg-transparent font-mono text-sm font-extrabold text-[#C81E2B] uppercase focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Nome Completo (above Função Operacional) */}
-                <div className="sm:col-span-2 group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
-                    Nome Completo *
+                    Nome *
                   </label>
                   <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
                     <User className="w-[18px] h-[18px] text-[#49454F] group-focus-within:text-[#1A56DB] mr-2.5 shrink-0 transition-colors" />
                     <input
                       type="text"
                       required
-                      placeholder="Ex.: Malam Pereira dos Santos"
+                      placeholder="Ex.: Carlos Alberto Mendes"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       className="w-full bg-transparent text-[15px] font-medium text-[#1C1B1F] placeholder:text-slate-400 focus:outline-none"
@@ -599,199 +861,55 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
                   </div>
                 </div>
 
-                {/* Função Operacional */}
-                <div className="sm:col-span-2 group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
-                    Função Operacional *
+                {/* Grid 1A: N.º de Cartão */}
+                <div className="group relative min-w-0">
+                  <label className="pointer-events-none absolute -top-2.5 left-2.5 sm:left-3 z-10 px-1.5 text-[11px] sm:text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] rounded-xs bg-gradient-to-b from-[#F2F7FD] to-[#E7EFF9] group-focus-within:to-white">
+                    N.º de Cartão *
                   </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
-                    <Briefcase className="w-[18px] h-[18px] text-[#49454F] group-focus-within:text-[#1A56DB] mr-2.5 shrink-0 transition-colors" />
+                  <div className="flex items-center h-[50px] sm:h-[52px] bg-[#E7EFF9] rounded-[12px] border border-[#79747E]/55 px-2.5 sm:px-3.5 focus-within:bg-white focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <Lock className="w-4 h-4 text-[#49454F] mr-1.5 sm:mr-2.5 shrink-0" />
                     <input
                       type="text"
                       required
-                      placeholder="Ex.: Verificador de Carga e Pauta Fiscal"
-                      value={operationalRole}
-                      onChange={(e) => setOperationalRole(e.target.value)}
-                      className="w-full bg-transparent text-[15px] font-medium text-[#1C1B1F] placeholder:text-slate-400 focus:outline-none"
+                      value={cardNumber}
+                      onChange={(e) => setCardNumber(e.target.value)}
+                      className="w-full min-w-0 bg-transparent font-mono text-xs sm:text-sm font-bold text-[#0F2A56] focus:outline-none"
                     />
+                    <span className="ml-1 hidden sm:flex w-5 h-5 rounded-full bg-[#1A56DB] text-white items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
                   </div>
                 </div>
 
-                {/* Data de Emissão (directly below Função Operacional) */}
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
-                    Data de Emissão *
+                {/* Grid 1B: Chave */}
+                <div className="group relative min-w-0">
+                  <label className="pointer-events-none absolute -top-2.5 left-2.5 sm:left-3 z-10 px-1.5 text-[11px] sm:text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
+                    Chave *
                   </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
-                    <Calendar className="w-[18px] h-[18px] text-[#1A56DB] mr-2.5 shrink-0" />
+                  <div className="flex items-center h-[50px] sm:h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-2.5 sm:px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <KeyRound className="w-4 h-4 text-[#C81E2B] mr-1.5 sm:mr-2.5 shrink-0" />
                     <input
-                      type="date"
+                      type="text"
                       required
-                      value={issueDate}
-                      onChange={(e) => setIssueDate(e.target.value)}
-                      className="w-full bg-transparent font-mono text-sm font-medium text-[#1C1B1F] focus:outline-none"
+                      placeholder="F04601"
+                      value={agentCode}
+                      onChange={(e) => setAgentCode(e.target.value)}
+                      className="w-full min-w-0 bg-transparent font-mono text-xs sm:text-sm font-extrabold text-[#C81E2B] uppercase focus:outline-none"
                     />
                   </div>
                 </div>
 
-                {/* Validade do Cartão */}
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
-                    Validade do Cartão *
+                {/* Grid 2A: Categoria */}
+                <div className="group relative min-w-0">
+                  <label className="pointer-events-none absolute -top-2.5 left-2.5 sm:left-3 z-10 px-1.5 text-[11px] sm:text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
+                    Categoria *
                   </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
-                    <Calendar className="w-[18px] h-[18px] text-[#1A56DB] mr-2.5 shrink-0" />
-                    <input
-                      type="date"
-                      value={validUntil}
-                      onChange={(e) => setValidUntil(e.target.value)}
-                      className="w-full bg-transparent font-mono text-sm font-medium text-[#1C1B1F] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Posto / Colocação */}
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
-                    Posto / Colocação
-                  </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
-                    <MapPin className="w-[18px] h-[18px] text-[#49454F] group-focus-within:text-[#1A56DB] mr-2.5 shrink-0 transition-colors" />
-                    <input
-                      type="text"
-                      placeholder="Ex.: Porto de Bissau"
-                      value={postLocation}
-                      onChange={(e) => setPostLocation(e.target.value)}
-                      className="w-full bg-transparent text-[15px] font-medium text-[#1C1B1F] placeholder:text-slate-400 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Grupo Sanguíneo */}
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
-                    Grupo Sanguíneo
-                  </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
-                    <Droplets className="w-[18px] h-[18px] text-[#C81E2B] mr-2.5 shrink-0" />
-                    <select
-                      value={bloodType}
-                      onChange={(e) => setBloodType(e.target.value as BloodType)}
-                      className="w-full bg-transparent font-mono text-sm font-bold text-[#C81E2B] focus:outline-none cursor-pointer"
-                    >
-                      {BLOOD_TYPES.map((bt) => (
-                        <option key={bt} value={bt}>
-                          {bt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* BI N.º */}
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
-                    BI N.º (Identificação Civil) *
-                  </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
-                    <CreditCard className="w-[18px] h-[18px] text-[#49454F] group-focus-within:text-[#1A56DB] mr-2.5 shrink-0 transition-colors" />
-                    <input
-                      type="text"
-                      placeholder="Ex.: 000332892"
-                      value={biNumber}
-                      onChange={(e) => setBiNumber(e.target.value)}
-                      className="w-full bg-transparent font-mono text-sm font-semibold text-[#1C1B1F] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Data de Emissão do BI */}
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
-                    Data de Emissão do BI (Arquivo Civil GB) *
-                  </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
-                    <Calendar className="w-[18px] h-[18px] text-[#1A56DB] mr-2.5 shrink-0" />
-                    <input
-                      type="date"
-                      value={biIssueDate}
-                      onChange={(e) => setBiIssueDate(e.target.value)}
-                      className="w-full bg-transparent font-mono text-sm font-medium text-[#1C1B1F] focus:outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* SECTION 2: Enquadramento Institucional (Soft Emerald-Mint Card) */}
-            <div className="bg-[#EEF9F3] rounded-2xl border border-[#CBE7D6] p-5 sm:p-6 shadow-xs space-y-5">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#D0EFE0] text-[#117A4B] flex items-center justify-center shrink-0">
-                  <ChevronsUp className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="font-display text-base font-extrabold text-[#0F2A56]">
-                    Enquadramento Institucional
-                  </h2>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Departamento de afetação e categoria militar na BAF.
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#117A4B] bg-gradient-to-b from-[#EEF9F3] to-white">
-                    Departamento *
-                  </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#117A4B] transition-colors">
-                    <ShieldCheck className="w-[18px] h-[18px] text-[#117A4B] mr-2.5 shrink-0" />
-                    <select
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value as DepartmentId)}
-                      className="w-full bg-transparent text-sm font-semibold text-[#1C1B1F] focus:outline-none cursor-pointer"
-                    >
-                      {(['DIRECAO_GERAL', 'FISCALIZACAO', 'FRONTEIRAS'] as DepartmentId[]).map(
-                        (d) => (
-                          <option key={d} value={d}>
-                            {DEPARTMENT_LABELS[d]}
-                          </option>
-                        )
-                      )}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#117A4B] bg-gradient-to-b from-[#EEF9F3] to-white">
-                    Quadro / Grupo *
-                  </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#117A4B] transition-colors">
-                    <Users className="w-[18px] h-[18px] text-[#117A4B] mr-2.5 shrink-0" />
-                    <select
-                      value={rankCategory}
-                      onChange={(e) => setRankCategory(e.target.value as RankCategory)}
-                      className="w-full bg-transparent text-sm font-semibold text-[#1C1B1F] focus:outline-none cursor-pointer"
-                    >
-                      {(Object.keys(RANK_TITLES_BY_CATEGORY) as RankCategory[]).map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#117A4B] bg-gradient-to-b from-[#EEF9F3] to-white">
-                    Categoria / Patente (Cartão) *
-                  </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#117A4B] transition-colors">
-                    <Award className="w-[18px] h-[18px] text-[#117A4B] mr-2.5 shrink-0" />
+                  <div className="flex items-center h-[50px] sm:h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-2.5 sm:px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <Award className="w-4 h-4 text-[#B45309] mr-1.5 sm:mr-2.5 shrink-0" />
                     <select
                       value={patente}
                       onChange={(e) => setPatente(e.target.value)}
-                      className="w-full bg-transparent text-sm font-bold text-[#0F2A56] focus:outline-none cursor-pointer"
+                      className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-bold text-[#0F2A56] focus:outline-none cursor-pointer"
                     >
                       {PATENTE_OPTIONS.map((p) => (
                         <option key={p} value={p}>
@@ -802,30 +920,136 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
                   </div>
                 </div>
 
-                <div className="group relative">
-                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#117A4B] bg-gradient-to-b from-[#EEF9F3] to-white">
-                    Função (Cargo no Cartão) *
+                {/* Grid 2B: Grupo Sanguíneo */}
+                <div className="group relative min-w-0">
+                  <label className="pointer-events-none absolute -top-2.5 left-2.5 sm:left-3 z-10 px-1.5 text-[11px] sm:text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
+                    Grupo Sanguíneo
                   </label>
-                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#117A4B] transition-colors">
-                    <Briefcase className="w-[18px] h-[18px] text-[#117A4B] mr-2.5 shrink-0" />
+                  <div className="flex items-center h-[50px] sm:h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-2.5 sm:px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <Droplets className="w-4 h-4 text-[#C81E2B] mr-1.5 sm:mr-2.5 shrink-0" />
                     <select
-                      value={rankTitle}
-                      onChange={(e) => setRankTitle(e.target.value)}
-                      className="w-full bg-transparent text-sm font-bold text-[#0F2A56] focus:outline-none cursor-pointer"
+                      value={bloodType}
+                      onChange={(e) => setBloodType(e.target.value as BloodType)}
+                      className="w-full min-w-0 bg-transparent font-mono text-xs sm:text-sm font-bold text-[#C81E2B] focus:outline-none cursor-pointer"
                     >
-                      {RANK_TITLES_BY_CATEGORY[rankCategory].map((t) => (
-                        <option key={t} value={t}>
-                          {t}
+                      {BLOOD_TYPES.map((bt) => (
+                        <option key={bt} value={bt}>
+                          {bt}
                         </option>
                       ))}
                     </select>
                   </div>
                 </div>
+
+                {/* Grid 3A: Data de Emissão */}
+                <div className="group relative min-w-0">
+                  <label className="pointer-events-none absolute -top-2.5 left-2.5 sm:left-3 z-10 px-1.5 text-[11px] sm:text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
+                    Data de Emissão *
+                  </label>
+                  <div className="flex items-center h-[50px] sm:h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-2 sm:px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <Calendar className="w-4 h-4 text-[#1A56DB] mr-1.5 sm:mr-2.5 shrink-0" />
+                    <input
+                      type="date"
+                      required
+                      value={issueDate}
+                      onChange={(e) => setIssueDate(e.target.value)}
+                      className="w-full min-w-0 bg-transparent font-mono text-[11px] sm:text-sm font-medium text-[#1C1B1F] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Grid 3B: Válido Até */}
+                <div className="group relative min-w-0">
+                  <label className="pointer-events-none absolute -top-2.5 left-2.5 sm:left-3 z-10 px-1.5 text-[11px] sm:text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
+                    Válido Até *
+                  </label>
+                  <div className="flex items-center h-[50px] sm:h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-2 sm:px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <Calendar className="w-4 h-4 text-[#1A56DB] mr-1.5 sm:mr-2.5 shrink-0" />
+                    <input
+                      type="date"
+                      required
+                      value={validUntil}
+                      onChange={(e) => setValidUntil(e.target.value)}
+                      className="w-full min-w-0 bg-transparent font-mono text-[11px] sm:text-sm font-medium text-[#1C1B1F] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Função (Full Width) */}
+                <div className="col-span-2 group relative">
+                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
+                    Função *
+                  </label>
+                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <Briefcase className="w-[18px] h-[18px] text-[#49454F] group-focus-within:text-[#1A56DB] mr-2.5 shrink-0 transition-colors" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex.: Inspetor-Geral Aduaneiro — Coordenador Nacional"
+                      value={funcao}
+                      onChange={(e) => setFuncao(e.target.value)}
+                      className="w-full bg-transparent text-[15px] font-medium text-[#1C1B1F] placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Posto de Serviço / Localidade (Full Width) */}
+                <div className="col-span-2 group relative">
+                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
+                    Posto de Serviço / Localidade *
+                  </label>
+                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <MapPin className="w-[18px] h-[18px] text-[#49454F] group-focus-within:text-[#1A56DB] mr-2.5 shrink-0 transition-colors" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex.: Sede Central — Avenida Amílcar Cabral, Bissau"
+                      value={postLocation}
+                      onChange={(e) => setPostLocation(e.target.value)}
+                      className="w-full bg-transparent text-[15px] font-medium text-[#1C1B1F] placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Bilhete de Identidade (BI) */}
+                <div className="col-span-2 sm:col-span-1 group relative">
+                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
+                    Bilhete de Identidade (BI) *
+                  </label>
+                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <CreditCard className="w-[18px] h-[18px] text-[#49454F] group-focus-within:text-[#1A56DB] mr-2.5 shrink-0 transition-colors" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex.: 000332892"
+                      value={biNumber}
+                      onChange={(e) => setBiNumber(e.target.value)}
+                      className="w-full bg-transparent font-mono text-sm font-semibold text-[#1C1B1F] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Data de Emissão do BI */}
+                <div className="col-span-2 sm:col-span-1 group relative">
+                  <label className="pointer-events-none absolute -top-2.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#1A56DB] bg-gradient-to-b from-[#F2F7FD] to-white">
+                    Data de Emissão do BI (Arquivo Civil GB) *
+                  </label>
+                  <div className="flex items-center h-[52px] bg-white rounded-[12px] border border-[#79747E]/55 hover:border-[#1C1B1F] px-3.5 focus-within:border-2 focus-within:border-[#1A56DB] transition-colors">
+                    <Calendar className="w-[18px] h-[18px] text-[#1A56DB] mr-2.5 shrink-0" />
+                    <input
+                      type="date"
+                      required
+                      value={biIssueDate}
+                      onChange={(e) => setBiIssueDate(e.target.value)}
+                      className="w-full bg-transparent font-mono text-sm font-medium text-[#1C1B1F] focus:outline-none"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* SECTION 3: Assinatura Digital (Soft Lavender Card — Format from reference, Light BAF M3 Design) */}
-            <div className="bg-[#F6F3FC] rounded-2xl border border-[#E1D8F4] p-5 sm:p-6 shadow-xs space-y-4">
+            {/* SECTION 2: Assinatura Digital (Original Soft Lavender Card) */}
+            <div className="bg-[#F6F3FC] rounded-none border-y border-[#E1D8F4] px-0 py-4 sm:py-5 shadow-xs space-y-4">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-full bg-[#E7DDF9] text-[#6B3FC0] flex items-center justify-center shrink-0">
                   <PenTool className="w-4.5 h-4.5" />
@@ -894,184 +1118,205 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
               </div>
             </div>
 
-            {/* SECTION 4: Estado Operacional & Arquivo (Edit Mode) */}
+            {/* SITUAÇÃO DO AGENTE (Apenas em modo de edição: Reserva / Falecimento) */}
             {isEditing && (
-              <div className="bg-[#FFF9EC] rounded-2xl border border-[#EFE0BA] p-5 sm:p-6 shadow-xs space-y-4">
-                <div>
-                  <h2 className="font-display text-base font-extrabold text-[#0F2A56]">
-                    Estado Operacional & Arquivo
-                  </h2>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Defina a situação administrativa atual do agente no sistema.
-                  </p>
+              <div className="bg-[#FFF9EC] rounded-none border-y border-[#EFE0BA] px-0 py-4 sm:py-5 shadow-xs space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#F3E2BA] text-[#7A5912] flex items-center justify-center shrink-0">
+                    <Shield className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-base font-extrabold text-[#0F2A56]">
+                      Situação e Destino do Agente
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Escolha a situação do agente para manter no serviço ativo, enviar para a Pasta
+                      de Reserva ou para a Pasta de Honra.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  {(['ATIVO', 'RESERVA', 'FALECIDO'] as AgentStatus[]).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setStatus(st)}
-                      className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                        status === st
-                          ? st === 'ATIVO'
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : st === 'RESERVA'
-                            ? 'bg-amber-500 text-white border-amber-500'
-                            : 'bg-rose-600 text-white border-rose-600'
-                          : 'bg-white text-slate-700 border-[#E6D6AE] hover:bg-amber-50'
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setStatus('ATIVO')}
+                    className={`p-3.5 rounded-2xl border text-left transition flex items-start gap-3 cursor-pointer ${
+                      status === 'ATIVO'
+                        ? 'bg-[#EAF5EE] border-[#2E7D32] ring-2 ring-[#2E7D32]/20'
+                        : 'bg-white border-[#E7DEC8] hover:border-[#C8BA95]'
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        status === 'ATIVO'
+                          ? 'bg-[#2E7D32] text-white'
+                          : 'bg-slate-100 text-slate-500'
                       }`}
                     >
-                      {st === 'ATIVO' ? 'Ativo' : st === 'RESERVA' ? 'Reserva' : 'Falecido'}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="group relative pt-1">
-                  <label className="pointer-events-none absolute -top-1.5 left-3 z-10 px-1.5 text-xs font-medium text-[#49454F] group-focus-within:text-[#B8860B] bg-gradient-to-b from-[#FFF9EC] to-white">
-                    Observações do Dossier
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Registe notas administrativas ou de transferência..."
-                    className="w-full px-3.5 py-3 rounded-[12px] bg-white border border-[#79747E]/55 hover:border-[#1C1B1F] text-sm text-[#1C1B1F] placeholder:text-slate-400 focus:border-2 focus:border-[#B8860B] focus:outline-none transition-colors"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* RIGHT 4 COLUMNS (Sticky Portrait + Live Card Summary) */}
-          <div className="lg:col-span-4 lg:sticky lg:top-28 space-y-5">
-            {/* CARD A: Fotografia Oficial (Warm Gold-Ivory Card) */}
-            <div className="bg-[#FDF8EA] rounded-2xl border border-[#EDE0BA] p-5 shadow-xs space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#F8E9BE] text-[#A87508] flex items-center justify-center shrink-0">
-                  <Camera className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="font-display text-base font-extrabold text-[#0F2A56]">
-                    Fotografia Oficial
-                  </h2>
-                  <p className="text-xs text-slate-600 mt-0.5">Captura biométrica com recorte</p>
-                </div>
-              </div>
-
-              {/* 3:4 Portrait Frame with Click-to-File & Bottom Foto/Drive Controls */}
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                aria-label="Selecionar fotografia do ficheiro"
-                className="relative aspect-[3/4] max-w-[260px] mx-auto rounded-2xl overflow-hidden bg-[#F7F1DF] border border-[#E3D3A4] cursor-pointer hover:border-[#B8860B] transition"
-              >
-                {photoUrl ? (
-                  <img
-                    src={photoUrl}
-                    alt="Pré-visualização biométrica"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top"
-                  />
-                ) : (
-                  <div className="relative w-full h-full flex flex-col items-center justify-center p-5 pb-12 text-center">
-                    {/* Corner Framing Brackets */}
-                    <span className="absolute top-3.5 left-3.5 w-5 h-5 border-t-2 border-l-2 border-[#C5AF78] rounded-tl-md" />
-                    <span className="absolute top-3.5 right-3.5 w-5 h-5 border-t-2 border-r-2 border-[#C5AF78] rounded-tr-md" />
-                    <span className="absolute bottom-12 left-3.5 w-5 h-5 border-b-2 border-l-2 border-[#C5AF78] rounded-bl-md" />
-                    <span className="absolute bottom-12 right-3.5 w-5 h-5 border-b-2 border-r-2 border-[#C5AF78] rounded-br-md" />
-
-                    {/* Dashed Silhouette Guide */}
-                    <svg
-                      viewBox="0 0 180 220"
-                      aria-hidden="true"
-                      className="w-34 h-40 text-[#C2AE7D] opacity-75"
-                    >
-                      <circle
-                        cx="90"
-                        cy="72"
-                        r="36"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeDasharray="5 4"
-                      />
-                      <path
-                        d="M28 205 C32 148, 60 132, 90 132 C120 132, 148 148, 152 205"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeDasharray="5 4"
-                      />
-                    </svg>
-
-                    <div className="absolute inset-0 pb-10 flex flex-col items-center justify-center px-6">
-                      <div className="w-8 h-8 rounded-lg bg-[#9F7A28] text-white flex items-center justify-center mb-2 shadow-2xs">
-                        <Camera className="w-4 h-4" />
-                      </div>
-                      <p className="text-[11.5px] font-semibold text-[#7A6127] leading-snug">
-                        Retrato oficial 3:4
-                        <br />
-                        do agente
+                      <CheckCircle2 className="w-4.5 h-4.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-[#0F2A56] leading-tight">
+                        Serviço Ativo
                       </p>
-                      <span className="mt-1 text-[10px] font-medium text-[#8B7133]">
-                        Clique para abrir ficheiro
+                      <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                        Manter na lista de agentes ativos
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setStatus('RESERVA')}
+                    className={`p-3.5 rounded-2xl border text-left transition flex items-start gap-3 cursor-pointer ${
+                      status === 'RESERVA'
+                        ? 'bg-[#FEF3C7] border-[#B45309] ring-2 ring-[#B45309]/20'
+                        : 'bg-white border-[#E7DEC8] hover:border-[#D6A656]'
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        status === 'RESERVA'
+                          ? 'bg-[#B45309] text-white'
+                          : 'bg-amber-50 text-amber-700'
+                      }`}
+                    >
+                      <Archive className="w-4.5 h-4.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-[#0F2A56] leading-tight">
+                        Reserva
+                      </p>
+                      <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                        Enviar para a Pasta de Reserva
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setStatus('FALECIDO')}
+                    className={`p-3.5 rounded-2xl border text-left transition flex items-start gap-3 cursor-pointer ${
+                      status === 'FALECIDO'
+                        ? 'bg-slate-900 border-slate-900 text-white ring-2 ring-slate-900/25'
+                        : 'bg-white border-[#E7DEC8] hover:border-slate-400'
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        status === 'FALECIDO'
+                          ? 'bg-[#FCD116] text-slate-950'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      <Award className="w-4.5 h-4.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p
+                        className={`text-sm font-extrabold leading-tight ${
+                          status === 'FALECIDO' ? 'text-white' : 'text-[#0F2A56]'
+                        }`}
+                      >
+                        Falecimento
+                      </p>
+                      <p
+                        className={`text-[11px] mt-0.5 leading-snug ${
+                          status === 'FALECIDO' ? 'text-slate-300' : 'text-slate-600'
+                        }`}
+                      >
+                        Enviar para a Pasta de Honra
+                      </p>
+                    </div>
+                  </button>
+                </div>
+
+                {status === 'RESERVA' && (
+                  <div className="space-y-3 rounded-2xl bg-amber-50/90 border border-amber-300 p-3.5">
+                    <div className="text-xs font-semibold text-amber-950 flex items-center gap-2">
+                      <Archive className="w-4 h-4 text-amber-700 shrink-0" />
+                      <span>
+                        Ao confirmar, este agente será transferido para a{' '}
+                        <strong>Pasta de Reserva</strong>.
                       </span>
+                    </div>
+
+                    <div className="relative pt-1">
+                      <label
+                        htmlFor="reserve-date-input"
+                        className="pointer-events-none absolute -top-1.5 left-3 z-10 px-1.5 text-[11px] font-bold tracking-wide text-[#8A5A00] bg-gradient-to-b from-amber-50 to-white rounded-xs leading-tight"
+                      >
+                        Data da Reserva *
+                      </label>
+                      <div className="relative flex items-center">
+                        <Calendar className="w-4 h-4 text-[#B45309] absolute left-3 pointer-events-none" />
+                        <input
+                          id="reserve-date-input"
+                          type="date"
+                          required
+                          value={reserveDate}
+                          onChange={(e) => setReserveDate(e.target.value)}
+                          className="w-full h-[44px] pl-9 pr-3 rounded-xl bg-white border border-amber-300 focus:border-[#B45309] focus:outline-none text-xs sm:text-sm font-bold text-[#0F2A56] tabular-nums"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* Marked Zone Bottom Strip: Foto & Drive */}
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="absolute inset-x-2.5 bottom-2.5 z-20 grid grid-cols-2 gap-1.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => openPhotoSourceModal('FOTO')}
-                    className="h-8 rounded-xl bg-white/95 hover:bg-white border border-[#DEC98C] text-[#694B06] text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5 text-[#A87508]" />
-                    <span>Foto</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openPhotoSourceModal('DRIVE')}
-                    className="h-8 rounded-xl bg-white/95 hover:bg-white border border-[#DEC98C] text-[#0F2A56] text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
-                  >
-                    <HardDrive className="w-3.5 h-3.5 text-[#1A56DB]" />
-                    <span>Drive</span>
-                  </button>
-                </div>
+                {status === 'FALECIDO' && (
+                  <div className="space-y-3.5 rounded-2xl bg-slate-900 text-amber-100 border border-slate-700 p-3.5 sm:p-4">
+                    <div className="text-xs font-semibold flex items-center gap-2">
+                      <Award className="w-4 h-4 text-[#FCD116] shrink-0" />
+                      <span>
+                        Ao confirmar, este agente será transferido para a{' '}
+                        <strong className="text-white">Pasta de Honra (Em Memória)</strong>.
+                      </span>
+                    </div>
 
-                {processingPhoto && (
-                  <div className="absolute inset-0 z-30 bg-white/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2">
-                    <RefreshCw className="w-6 h-6 text-[#0F2A56] animate-spin" />
-                    <span className="text-xs font-semibold text-[#0F2A56]">
-                      A ajustar recorte e fundo...
-                    </span>
+                    <div className="relative pt-1">
+                      <label
+                        htmlFor="deceased-date-input"
+                        className="pointer-events-none absolute -top-1.5 left-3 z-10 px-1.5 text-[11px] font-bold tracking-wide text-[#FCD116] bg-slate-900 rounded-xs leading-tight"
+                      >
+                        Data de Falecimento *
+                      </label>
+                      <div className="relative flex items-center">
+                        <Calendar className="w-4 h-4 text-[#FCD116] absolute left-3 pointer-events-none" />
+                        <input
+                          id="deceased-date-input"
+                          type="date"
+                          required
+                          value={deceasedDate}
+                          onChange={(e) => setDeceasedDate(e.target.value)}
+                          className="w-full h-[44px] pl-9 pr-3 rounded-xl bg-slate-800 border border-slate-600 focus:border-[#FCD116] focus:outline-none text-xs sm:text-sm font-bold text-white tabular-nums [color-scheme:dark]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="relative pt-1">
+                      <label
+                        htmlFor="condolence-note-input"
+                        className="pointer-events-none absolute -top-1.5 left-3 z-10 px-1.5 text-[11px] font-bold tracking-wide text-[#FCD116] bg-slate-900 rounded-xs leading-tight"
+                      >
+                        Nota de Pêsames
+                      </label>
+                      <textarea
+                        id="condolence-note-input"
+                        rows={3}
+                        value={condolenceNote}
+                        onChange={(e) => setCondolenceNote(e.target.value)}
+                        placeholder="Escreva a nota de pêsames e homenagem em memória do agente..."
+                        className="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-600 focus:border-[#FCD116] focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-400 leading-relaxed resize-y"
+                      />
+                    </div>
                   </div>
                 )}
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoUpload}
-                  className="hidden"
-                />
               </div>
-            </div>
+            )}
+          </div>
 
-            {/* CARD B: Resumo do Cartão (Pré-visualização em Tempo Real — Official Card Model) */}
-            <div className="bg-[#FDF2F3] rounded-2xl border border-[#F3D2D6] p-5 shadow-xs space-y-4">
+          {/* RIGHT 4 COLUMNS (Sticky Live Card Summary — Original Rose Card) */}
+          <div className="lg:col-span-4 lg:sticky lg:top-28">
+            <div className="bg-[#FDF2F3] rounded-none border-y border-[#F3D2D6] px-0 py-4 sm:py-5 shadow-xs space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-[#FAD8DD] text-[#B91C1C] flex items-center justify-center shrink-0">
@@ -1109,46 +1354,47 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
       </div>
 
       {/* Sticky Bottom Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/90 px-4 sm:px-8 py-3">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/90 px-[10px] py-3">
+        <div className="w-full flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-500 hidden sm:block">
             Campos obrigatórios marcados com <span className="text-[#C81E2B] font-bold">*</span>{' '}
             • Sistema Integrado <strong className="text-[#0F2A56]">BAF</strong>
           </p>
 
           <div className="flex items-center gap-2.5 ml-auto">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition cursor-pointer"
-            >
-              Cancelar
-            </button>
             {!isEditing && (
-              <button
-                type="button"
-                onClick={handleSaveDraft}
-                className="px-4 py-2 rounded-xl border border-[#C6D5EA] bg-[#EEF4FC] hover:bg-[#E1ECFA] text-xs sm:text-sm font-bold text-[#0F2A56] transition cursor-pointer"
-              >
-                {draftFeedback ? 'Rascunho Guardado' : 'Guardar Rascunho'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onCancel}
+                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveDraft}
+                  className="px-4 py-2 rounded-xl border border-[#C6D5EA] bg-[#EEF4FC] hover:bg-[#E1ECFA] text-xs sm:text-sm font-bold text-[#0F2A56] transition cursor-pointer"
+                >
+                  {draftFeedback ? 'Rascunho Guardado' : 'Guardar Rascunho'}
+                </button>
+              </>
             )}
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-[#0F2A56] hover:bg-[#16386F] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
             >
-              <Check className="w-4 h-4" />
-              <span>{isEditing ? 'Confirmar' : 'Guardar e Emitir Registo'}</span>
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{isEditing ? 'Confirmar Alterações' : 'Guardar e Emitir Registo'}</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* MODAL: ASSINATURA DO TITULAR (Format matching reference, Light BAF M3 Design) */}
+      {/* MODAL: ASSINATURA DO TITULAR */}
       {sigModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-lg rounded-[28px] bg-white border border-slate-200 shadow-2xl overflow-hidden">
-            {/* Modal Header */}
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-[#F9F7FD]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#6B3FC0] text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -1174,7 +1420,6 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
             </div>
 
             <div className="p-6 space-y-5">
-              {/* 3 Mode Pill Tabs */}
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
@@ -1295,7 +1540,6 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
                 </div>
               )}
 
-              {/* Modal Footer Buttons */}
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <button
                   type="button"
@@ -1433,6 +1677,135 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
                   className="px-5 h-10 rounded-full bg-[#0F2A56] hover:bg-[#16386F] text-white text-xs font-bold cursor-pointer"
                 >
                   Aplicar Link na Foto
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: CÂMARA EM DIRETO (TELEFONE E COMPUTADOR) */}
+      {cameraModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-[#FDF8EA]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#9F7A28] text-white flex items-center justify-center shrink-0">
+                  <Camera className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-sm font-extrabold text-[#0F2A56]">
+                    Fotografar Agente (3:4)
+                  </h3>
+                  <p className="text-[11px] text-slate-600">
+                    Enquadre o rosto dentro da guia biométrica
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeCameraModal}
+                className="w-8 h-8 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 flex items-center justify-center transition cursor-pointer"
+                aria-label="Fechar câmara"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3.5">
+              <div className="relative aspect-[3/4] max-h-[60vh] mx-auto rounded-2xl overflow-hidden bg-slate-900 border border-[#DFC99B] flex items-center justify-center">
+                {cameraError ? (
+                  <div className="p-5 text-center space-y-3">
+                    <Camera className="w-10 h-10 text-amber-400 mx-auto" />
+                    <p className="text-xs text-slate-200 leading-relaxed">{cameraError}</p>
+                    <button
+                      type="button"
+                      onClick={() => cameraInputRef.current?.click()}
+                      className="px-4 py-2 rounded-xl bg-[#F4CA4B] hover:bg-[#E5B832] text-[#091D40] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Camera className="w-4 h-4" />
+                      <span>Abrir Câmara do Dispositivo</span>
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <video
+                      ref={cameraVideoRef}
+                      playsInline
+                      muted
+                      autoPlay
+                      className={`w-full h-full object-cover ${
+                        cameraFacing === 'user' ? '-scale-x-100' : ''
+                      }`}
+                    />
+                    {!cameraReady && (
+                      <div className="absolute inset-0 bg-slate-900/80 flex flex-col items-center justify-center gap-2 text-white">
+                        <RefreshCw className="w-6 h-6 animate-spin text-[#F4CA4B]" />
+                        <span className="text-xs font-semibold">A iniciar câmara...</span>
+                      </div>
+                    )}
+                    {/* 3:4 Portrait Face Alignment Guide */}
+                    <svg
+                      viewBox="0 0 180 240"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 w-full h-full text-white/55"
+                    >
+                      <ellipse
+                        cx="90"
+                        cy="88"
+                        rx="42"
+                        ry="54"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeDasharray="6 4"
+                      />
+                      <path
+                        d="M22 232 C28 170, 56 156, 90 156 C124 156, 152 170, 158 232"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeDasharray="6 4"
+                      />
+                    </svg>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCameraFacing((prev) => (prev === 'user' ? 'environment' : 'user'))
+                  }
+                  className="h-10 px-3.5 rounded-xl border border-[#DFC99B] bg-[#FAF6EC] hover:bg-[#F3EBD8] text-[#0F2A56] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                  title="Alternar entre câmara frontal e traseira"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Trocar</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!cameraReady || !!cameraError}
+                  onClick={() => void handleCaptureCameraPhoto()}
+                  className={`flex-1 h-10 px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+                    cameraReady && !cameraError
+                      ? 'bg-[#0F2A56] hover:bg-[#16386F] text-white cursor-pointer shadow-xs'
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <Camera className="w-4 h-4 text-[#F4CA4B]" />
+                  <span>Fotografar</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="h-10 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer"
+                  title="Usar câmara nativa do telefone"
+                >
+                  Nativa
                 </button>
               </div>
             </div>

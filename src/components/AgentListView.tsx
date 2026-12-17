@@ -3,13 +3,10 @@ import {
   ArrowRight,
   BadgeCheck,
   Droplets,
-  FileDown,
-  FileText,
   LayoutGrid,
   List,
   Pencil,
   Search,
-  SearchCode,
   SlidersHorizontal,
   UserPlus,
   X,
@@ -25,8 +22,7 @@ import {
   UserPermissions,
 } from '../types/dga';
 import { GB_CREST_URL } from './OfficialDGACard';
-import { formatDisplayDate, getAgentPatente } from '../utils/offlineStore';
-import { exportAgentCredentialPDF, exportAgentWord } from '../utils/exportUtils';
+import { getAgentPatente } from '../utils/offlineStore';
 
 interface AgentListViewProps {
   agents: Agent[];
@@ -50,13 +46,6 @@ const RANK_CATEGORIES: RankCategory[] = [
   'Agentes Operacionais',
 ];
 
-function compactPostLocation(post: string): string {
-  if (!post) return '—';
-  const beforeDash = post.split('—')[0].trim();
-  if (beforeDash.length <= 24) return beforeDash;
-  return `${beforeDash.slice(0, 22)}…`;
-}
-
 export const AgentListView: React.FC<AgentListViewProps> = ({
   agents,
   title,
@@ -65,7 +54,6 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
   onSelectAgent,
   onEditAgent,
   onOpenCredential,
-  onInspectTerminal,
   onAddAgent,
 }) => {
   const [search, setSearch] = useState('');
@@ -128,57 +116,27 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
     (!fixedDepartment && selectedDept ? 1 : 0) + (selectedRank ? 1 : 0) + (selectedBlood ? 1 : 0);
 
   return (
-    <section
-      aria-label={title}
-      className="max-w-7xl mx-auto rounded-3xl bg-[#FBF9F3] border border-[#E5DCC7] shadow-sm overflow-hidden"
-    >
+    <section aria-label={title} className="w-full min-h-[calc(100vh-4.5rem)] bg-[#FBF9F3]">
       {/* 1. EXECUTIVE NAVY INSTITUTIONAL HEADER + GOLD ORNAMENTAL TRIM */}
-      <div className="relative bg-gradient-to-r from-[#091D40] via-[#0F2A56] to-[#091D40] text-white px-4 sm:px-7 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Left Crest & Title */}
-          <div className="flex items-center gap-3 min-w-0">
-            <img
-              src={GB_CREST_URL}
-              alt="Brasão da República da Guiné-Bissau"
-              className="w-10 h-10 object-contain shrink-0"
-            />
-            <div className="min-w-0">
-              <p className="font-display text-xs sm:text-sm font-extrabold tracking-[0.02em] text-white uppercase truncate">
-                REPÚBLICA DA GUINÉ-BISSAU • BRIGADA DE ACÇÃO FISCAL
-              </p>
-              <p className="text-[11px] text-[#E6D3A3] truncate">
-                BAF • Sistema Integrado de Gestão de Recursos Humanos
-              </p>
-            </div>
+      <div className="relative bg-gradient-to-r from-[#091D40] via-[#0F2A56] to-[#091D40] text-white px-2.5 sm:px-5 py-3">
+        <div className="grid grid-cols-[44px_1fr_44px] sm:grid-cols-[48px_1fr_48px] items-center gap-2">
+          <img
+            src={GB_CREST_URL}
+            alt="Brasão da República da Guiné-Bissau"
+            className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0"
+          />
+          <div className="min-w-0 text-center space-y-0.5">
+            <p className="font-display text-xs sm:text-sm font-extrabold tracking-[0.04em] text-white uppercase leading-tight">
+              REPÚBLICA DA GUINÉ-BISSAU
+            </p>
+            <p className="font-display text-xs sm:text-[15px] font-black tracking-[0.04em] text-[#F4CA4B] uppercase leading-tight">
+              BRIGADA DE ACÇÃO FISCAL
+            </p>
+            <p className="text-[11px] sm:text-xs font-medium text-[#E6D3A3] leading-snug">
+              Sistema Integrado de Gestão de Cartões BAF
+            </p>
           </div>
-
-          {/* Center Hanging Medallion Ornament (Desktop) */}
-          <div
-            aria-hidden="true"
-            className="hidden xl:flex flex-col items-center pointer-events-none select-none"
-          >
-            <div className="flex h-3 w-5 overflow-hidden rounded-t-xs border border-white/25">
-              <span className="w-1/2 bg-[#CE1126]" />
-              <span className="w-1/2 bg-[#009E49]" />
-            </div>
-            <div className="w-6 h-6 -mt-0.5 rounded-full bg-gradient-to-br from-[#FFF099] via-[#D4AF37] to-[#9A6E04] border border-[#FFF5C0] shadow-md flex items-center justify-center text-[#091D40] text-[10px] font-black">
-              ★
-            </div>
-          </div>
-
-          {/* Right Quick Action */}
-          <div className="flex items-center gap-2">
-            {permissions.canAddAgents && (
-              <button
-                type="button"
-                onClick={onAddAgent}
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-b from-[#E7C667] to-[#C6992A] hover:from-[#F2D57E] hover:to-[#D4A637] text-[#091D40] text-[11.5px] font-extrabold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>Novo Agente</span>
-              </button>
-            )}
-          </div>
+          <div aria-hidden="true" />
         </div>
       </div>
 
@@ -192,13 +150,16 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
         }}
       />
 
-      {/* MAIN CONTENT BODY */}
-      <div className="p-4 sm:p-6 lg:p-7 space-y-5">
-        {/* 2. FULL-WIDTH PILL SEARCH BAR (WITH INTEGRATED FILTER ICON ON RIGHT) + VIEW TOGGLE */}
-        <div className="relative flex flex-col sm:flex-row sm:items-center gap-3" ref={popoverRef}>
+      {/* MAIN CONTENT BODY — Edge-to-Edge Without Outer/Inner Side Margins */}
+      <div className="w-full space-y-2.5 pb-4">
+        {/* 2. FULL-WIDTH RECTANGULAR SEARCH BAR (WITH INTEGRATED FILTER ICON ON RIGHT) + VIEW TOGGLE */}
+        <div
+          className="relative flex flex-col sm:flex-row sm:items-center gap-2 px-[2pt] pt-2.5"
+          ref={popoverRef}
+        >
           {/* Main Search Bar occupying primary horizontal width */}
-          <div className="flex-1 flex items-center bg-white rounded-full border border-[#0F2A56]/75 focus-within:border-[#0F2A56] focus-within:ring-2 focus-within:ring-[#0F2A56]/12 shadow-2xs transition overflow-hidden">
-            <Search className="w-4.5 h-4.5 text-[#334E7B] ml-4 shrink-0" />
+          <div className="flex-1 flex items-center bg-white rounded-[10pt] border border-[#0F2A56]/75 focus-within:border-[#0F2A56] focus-within:ring-2 focus-within:ring-[#0F2A56]/12 shadow-2xs transition overflow-hidden">
+            <Search className="w-4.5 h-4.5 text-[#334E7B] ml-3.5 shrink-0" />
             <input
               type="text"
               value={search}
@@ -238,11 +199,11 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
           </div>
 
           {/* Grid / List View Mode Toggle */}
-          <div className="self-end sm:self-auto flex items-center bg-[#FFFEFA] p-1 rounded-full border border-[#DFC99B] shrink-0">
+          <div className="self-end sm:self-auto flex items-center bg-[#FFFEFA] p-1 rounded-[10pt] border border-[#DFC99B] shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-3 py-1.5 rounded-[10pt] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                 viewMode === 'grid'
                   ? 'bg-[#FAF0D5] text-[#0F2A56] border border-[#DFC58A]'
                   : 'text-slate-500 hover:text-slate-800'
@@ -254,7 +215,7 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-3 py-1.5 rounded-[10pt] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                 viewMode === 'list'
                   ? 'bg-[#FAF0D5] text-[#0F2A56] border border-[#DFC58A]'
                   : 'text-slate-500 hover:text-slate-800'
@@ -267,7 +228,7 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
 
           {/* Integrated Filters Popover */}
           {filterOpen && (
-            <div className="absolute right-0 top-full mt-2 w-full sm:w-[400px] bg-[#FFFEFA] rounded-2xl border border-[#DFC99B] shadow-xl p-5 z-30 space-y-4">
+            <div className="absolute right-[2pt] top-full mt-2 w-[calc(100%-4pt)] sm:w-[400px] bg-[#FFFEFA] rounded-[10pt] border border-[#DFC99B] shadow-xl p-5 z-30 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-sm font-bold text-[#0F2A56]">
                   Filtros e Ordenação
@@ -379,7 +340,7 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
 
         {/* Active Filter Removal Chips */}
         {activeFilterCount > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs px-[2pt]">
             {!fixedDepartment && selectedDept && (
               <button
                 type="button"
@@ -413,59 +374,43 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
           </div>
         )}
 
-        {/* 4. EMPTY STATE OR GRID / LIST CONTENT */}
+        {/* 4. EMPTY STATE OR GRID / LIST CONTENT (2pt outer margin below search bar) */}
         {filteredAgents.length === 0 ? (
-          <div className="bg-[#FFFEFA] rounded-2xl border border-[#DFC99B] p-12 text-center">
-            <p className="font-display text-base font-bold text-[#0F2A56]">
-              Nenhum agente corresponde aos critérios selecionados
-            </p>
-            <p className="text-sm text-slate-500 mt-1">
-              Ajuste a pesquisa, limpe os filtros ativos ou registe um novo efetivo da BAF.
-            </p>
-            {permissions.canAddAgents && (
-              <button
-                type="button"
-                onClick={onAddAgent}
-                className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F2A56] text-white text-sm font-semibold hover:bg-[#16386F] transition cursor-pointer"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>Novo Registo de Agente</span>
-              </button>
-            )}
+          <div className="px-[2pt]">
+            <div className="w-full bg-[#FFFEFA] rounded-[10pt] border border-[#DFC99B] p-10 text-center">
+              <p className="font-display text-base font-bold text-[#0F2A56]">
+                Nenhum agente corresponde aos critérios selecionados
+              </p>
+              <p className="text-sm text-slate-500 mt-1">
+                Ajuste a pesquisa, limpe os filtros ativos ou registe um novo efetivo da BAF.
+              </p>
+              {permissions.canAddAgents && (
+                <button
+                  type="button"
+                  onClick={onAddAgent}
+                  className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F2A56] text-white text-sm font-semibold hover:bg-[#16386F] transition cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Novo Registo de Agente</span>
+                </button>
+              )}
+            </div>
           </div>
         ) : viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div className="w-full px-[2pt] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
             {displayedAgents.map((agent) => {
               const isDeceased = agent.status === 'FALECIDO';
               const patente = getAgentPatente(agent);
-              const statusMeta =
-                agent.status === 'ATIVO'
-                  ? {
-                      label: 'Ativo',
-                      cls: 'bg-emerald-50 border-emerald-200 text-emerald-700',
-                      dot: 'bg-emerald-500',
-                    }
-                  : agent.status === 'RESERVA'
-                  ? {
-                      label: 'Reserva',
-                      cls: 'bg-amber-50 border-amber-200 text-amber-800',
-                      dot: 'bg-amber-500',
-                    }
-                  : {
-                      label: 'Honra',
-                      cls: 'bg-rose-50 border-rose-200 text-rose-700',
-                      dot: 'bg-rose-600',
-                    };
 
               return (
                 <article
                   key={agent.id}
                   onClick={() => onSelectAgent(agent)}
-                  className="group relative bg-[#FFFEFA] rounded-2xl border border-[#DFC99B] hover:border-[#C29734] p-[5px] shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col"
+                  className="group relative w-full bg-[#FFFEFA] rounded-[10pt] border border-[#DFC99B] hover:border-[#C29734] transition-all duration-200 cursor-pointer flex flex-col overflow-hidden"
                 >
-                  <div className="rounded-xl border border-[#EDE0C4] overflow-hidden flex flex-col flex-1 bg-[#FFFEFA]">
-                    {/* Portrait Photo Area */}
-                    <div className="relative aspect-[3/3.3] bg-white overflow-hidden">
+                  <div className="overflow-hidden flex flex-col flex-1 bg-white">
+                    {/* Portrait Photo Area with Integrated High-Contrast Info Overlay */}
+                    <div className="relative aspect-[3/3.4] bg-white rounded-[10pt] overflow-hidden">
                       {agent.photoUrl ? (
                         <img
                           src={agent.photoUrl}
@@ -507,105 +452,29 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
                         </div>
                       )}
 
-                      {/* Hover Quick Actions Sidebar */}
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="absolute bottom-2.5 right-2.5 flex items-center gap-1 opacity-100 sm:opacity-0 sm:translate-y-1 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 transition-all duration-200 z-10"
-                      >
-                        <button
-                          type="button"
-                          title="Ver Credencial 3D"
-                          onClick={() => onOpenCredential(agent)}
-                          className="w-7 h-7 rounded-lg bg-white/95 hover:bg-[#0F2A56] text-[#0F2A56] hover:text-white shadow-sm border border-[#DFC99B] flex items-center justify-center transition cursor-pointer"
-                        >
-                          <BadgeCheck className="w-3.5 h-3.5" />
-                        </button>
-                        {permissions.canEditAgents && (
-                          <button
-                            type="button"
-                            title="Editar Agente"
-                            onClick={() => onEditAgent(agent)}
-                            className="w-7 h-7 rounded-lg bg-white/95 hover:bg-[#0F2A56] text-slate-700 hover:text-white shadow-sm border border-[#DFC99B] flex items-center justify-center transition cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          title="Consulta no Terminal"
-                          onClick={() => onInspectTerminal(agent)}
-                          className="w-7 h-7 rounded-lg bg-white/95 hover:bg-[#0F2A56] text-slate-700 hover:text-white shadow-sm border border-[#DFC99B] flex items-center justify-center transition cursor-pointer"
-                        >
-                          <SearchCode className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Exportar Cartão PDF"
-                          onClick={() => void exportAgentCredentialPDF(agent)}
-                          className="w-7 h-7 rounded-lg bg-white/95 hover:bg-rose-600 text-rose-600 hover:text-white shadow-sm border border-[#DFC99B] flex items-center justify-center transition cursor-pointer"
-                        >
-                          <FileDown className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Exportar Dossier Word"
-                          onClick={() => exportAgentWord(agent)}
-                          className="w-7 h-7 rounded-lg bg-white/95 hover:bg-sky-700 text-sky-700 hover:text-white shadow-sm border border-[#DFC99B] flex items-center justify-center transition cursor-pointer"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Subtle Gold Filigree Divider */}
-                    <div
-                      aria-hidden="true"
-                      className="h-1.5 w-full bg-gradient-to-r from-[#EDE0C4] via-[#D4AF37]/65 to-[#EDE0C4]"
-                    />
-
-                    {/* Card Details Body */}
-                    <div className="p-3.5 flex-1 flex flex-col justify-between">
-                      <div>
-                        <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#FAF6EC] border border-[#E2D2AE] font-mono text-[11px] font-bold text-[#3C3424]">
-                          Nº : {agent.cardNumber}
-                        </span>
-
-                        <h3 className="font-display text-[15px] font-extrabold text-[#0F2A56] mt-1.5 leading-snug group-hover:text-[#8A681F] transition-colors line-clamp-1">
-                          {agent.fullName}
-                        </h3>
-
-                        <span className="inline-block mt-1 px-2.5 py-0.5 rounded-md bg-[#FAF0D5] border border-[#DFC58A] text-[11px] font-bold text-[#7A5610] line-clamp-1">
-                          {patente}
-                        </span>
-
-                        <p className="text-[11.5px] font-medium text-slate-600 mt-1 line-clamp-1">
-                          {agent.rankTitle}
-                        </p>
-
-                        <p className="text-[10.5px] text-slate-500 mt-1.5 flex items-center justify-between gap-2">
-                          <span className="truncate">
-                            <strong className="font-semibold text-slate-600">Lotação:</strong>{' '}
-                            {compactPostLocation(agent.postLocation)}
+                      {/* Bottom High-Contrast Info Overlay Inside Photo (Vertical Stack) */}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#061329]/95 via-[#091D40]/82 to-transparent pt-14 pb-3 px-3">
+                        <div className="flex flex-col items-start gap-1">
+                          {/* 1. Número */}
+                          <span className="inline-block max-w-full truncate px-2 py-0.5 rounded-[5pt] bg-[#07152E]/80 backdrop-blur-xs border border-[#F4CA4B]/80 font-mono text-[10.5px] font-extrabold text-[#F8DC7A] shadow-xs">
+                            Nº : {agent.cardNumber}
                           </span>
-                          <span className="shrink-0 font-mono">
-                            {formatDisplayDate(agent.issueDate)}
+
+                          {/* 2. Nome */}
+                          <h3 className="font-display text-[15px] sm:text-[16px] font-extrabold text-white leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] line-clamp-1">
+                            {agent.fullName}
+                          </h3>
+
+                          {/* 3. Categoria */}
+                          <span className="inline-block max-w-full truncate px-2 py-0.5 rounded-[5pt] bg-[#F4CA4B] text-[#091D40] text-[10.5px] font-extrabold shadow-xs">
+                            {patente}
                           </span>
-                        </p>
-                      </div>
 
-                      {/* Footer Link + Status Pill */}
-                      <div className="mt-3 pt-2 border-t border-[#EFE7D6] flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#0F2A56] group-hover:text-[#8A681F] transition-colors">
-                          <span>Ver Dossier</span>
-                          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                        </span>
-
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-bold ${statusMeta.cls}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
-                          <span>{statusMeta.label}</span>
-                        </span>
+                          {/* 4. Função */}
+                          <p className="text-[11.5px] font-semibold text-white/95 leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] line-clamp-1">
+                            {agent.rankTitle}
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -615,7 +484,8 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
           </div>
         ) : (
           /* List View */
-          <div className="bg-[#FFFEFA] rounded-2xl border border-[#DFC99B] overflow-hidden shadow-xs">
+          <div className="px-[2pt]">
+            <div className="w-full bg-[#FFFEFA] rounded-[10pt] border border-[#DFC99B] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -658,10 +528,10 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
                               <img
                                 src={agent.photoUrl}
                                 alt={agent.fullName}
-                                className="w-9 h-9 rounded-lg object-cover object-top border border-[#DFC99B] shrink-0"
+                                className="w-9 h-9 rounded-[10pt] object-cover object-top border border-[#DFC99B] shrink-0"
                               />
                             ) : (
-                              <div className="w-9 h-9 rounded-lg bg-[#E8EEF7] text-[#0F2A56] font-bold flex items-center justify-center shrink-0">
+                              <div className="w-9 h-9 rounded-[10pt] bg-[#E8EEF7] text-[#0F2A56] font-bold flex items-center justify-center shrink-0">
                                 {agent.fullName.slice(0, 2).toUpperCase()}
                               </div>
                             )}
@@ -732,6 +602,7 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
                   })}
                 </tbody>
               </table>
+            </div>
             </div>
           </div>
         )}

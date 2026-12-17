@@ -55,6 +55,9 @@ interface AgentPayload {
   nfcTagId: string;
   accessLevel: string;
   notes?: string;
+  reserveDate?: string;
+  deceasedDate?: string;
+  condolenceNote?: string;
   createdAt: string;
   updatedAt: string;
   missionHistory: unknown[];
@@ -134,7 +137,23 @@ function mapDbUser(row: Record<string, unknown>): UserAccount {
 }
 
 function mapDbAgent(row: Record<string, unknown>): AgentPayload {
-  return {
+    const docs = Array.isArray(row.documents) ? row.documents : [];
+    const reserveDoc = docs.find(
+      (d: { code?: string; type?: string; title?: string; date?: string }) =>
+        d?.code === 'RESERVA-DATA' ||
+        d?.type === 'Reserva' ||
+        /Reserva/i.test(String(d?.title || ''))
+    );
+    const deceasedDoc = docs.find(
+      (d: { code?: string; type?: string; title?: string; date?: string }) =>
+        d?.code === 'OBITO-DATA' ||
+        d?.type === 'Honra' ||
+        /Falecimento|Óbito|Louvor/i.test(String(d?.title || ''))
+    );
+    const status = (row.status as AgentStatus) || 'ATIVO';
+    const notesStr = row.notes ? String(row.notes) : undefined;
+
+    return {
     id: String(row.id),
     cardNumber: String(row.card_number),
     agentCode: row.agent_code ? String(row.agent_code) : undefined,
@@ -149,17 +168,20 @@ function mapDbAgent(row: Record<string, unknown>): AgentPayload {
     validUntil: row.valid_until ? String(row.valid_until) : undefined,
     biNumber: row.bi_number ? String(row.bi_number) : undefined,
     biIssueDate: row.bi_issue_date ? String(row.bi_issue_date) : undefined,
-    status: (row.status as AgentStatus) || 'ATIVO',
+    status,
     photoUrl: String(row.photo_url || ''),
     signatureUrl: row.signature_url ? String(row.signature_url) : undefined,
     postLocation: String(row.post_location || ''),
     nfcTagId: String(row.nfc_tag_id || ''),
     accessLevel: String(row.access_level || ''),
-    notes: row.notes ? String(row.notes) : undefined,
+    notes: notesStr,
+    reserveDate: reserveDoc?.date ? String(reserveDoc.date) : undefined,
+    deceasedDate: deceasedDoc?.date ? String(deceasedDoc.date) : undefined,
+    condolenceNote: status === 'FALECIDO' ? notesStr : undefined,
     createdAt: String(row.created_at || new Date().toISOString()),
     updatedAt: String(row.updated_at || new Date().toISOString()),
     missionHistory: Array.isArray(row.mission_history) ? row.mission_history : [],
-    documents: Array.isArray(row.documents) ? row.documents : [],
+    documents: docs,
   };
 }
 

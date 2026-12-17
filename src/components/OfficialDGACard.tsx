@@ -107,6 +107,7 @@ interface OfficialDGACardProps {
   side?: 'front' | 'back';
   qrDataUrl?: string;
   className?: string;
+  onReady?: () => void;
 }
 
 export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
@@ -114,26 +115,37 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
   side = 'front',
   qrDataUrl: externalQr,
   className = '',
+  onReady,
 }) => {
   const [internalQr, setInternalQr] = useState<string>(externalQr || '');
   const [transparentPhoto, setTransparentPhoto] = useState<string>(agent.photoUrl || '');
   const [trimmedSignature, setTrimmedSignature] = useState<string>(agent.signatureUrl || '');
+  const [photoProcessed, setPhotoProcessed] = useState<boolean>(
+    !agent.photoUrl || agent.photoUrl.startsWith('/assets/portraits/')
+  );
+  const [signatureProcessed, setSignatureProcessed] = useState<boolean>(!agent.signatureUrl);
 
   useEffect(() => {
     let active = true;
     if (!agent.photoUrl) {
       setTransparentPhoto('');
+      setPhotoProcessed(true);
       return;
     }
     setTransparentPhoto(agent.photoUrl);
     if (agent.photoUrl.startsWith('/assets/portraits/')) {
+      setPhotoProcessed(true);
       return;
     }
+    setPhotoProcessed(false);
     removePortraitBackgroundToPng(agent.photoUrl)
       .then((cutout) => {
         if (active && cutout) setTransparentPhoto(cutout);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setPhotoProcessed(true);
+      });
     return () => {
       active = false;
     };
@@ -143,14 +155,19 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
     let active = true;
     if (!agent.signatureUrl) {
       setTrimmedSignature('');
+      setSignatureProcessed(true);
       return;
     }
     setTrimmedSignature(agent.signatureUrl);
+    setSignatureProcessed(false);
     trimSignatureToInkBox(agent.signatureUrl)
       .then((trimmed) => {
         if (active && trimmed) setTrimmedSignature(trimmed);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setSignatureProcessed(true);
+      });
     return () => {
       active = false;
     };
@@ -181,6 +198,12 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
   }, [agent.id, externalQr]);
 
   const qrSrc = externalQr || internalQr;
+
+  useEffect(() => {
+    if (onReady && photoProcessed && signatureProcessed && Boolean(qrSrc)) {
+      onReady();
+    }
+  }, [onReady, photoProcessed, signatureProcessed, qrSrc]);
   const biNumber = getAgentBiNumber(agent);
   const biIssueDate = getAgentBiIssueDate(agent);
   const agentCode = getAgentCode(agent);

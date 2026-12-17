@@ -344,3 +344,34 @@ export function generateNextCardNumber(existingAgents: Agent[]): string {
   }
   return `BAF-${year}-${String(maxSeq + 1).padStart(4, '0')}`;
 }
+
+export function getAgentReserveDate(agent: Agent): string {
+  if (agent.reserveDate && agent.reserveDate.trim()) return agent.reserveDate.trim();
+  const doc = (agent.documents || []).find(
+    (d) =>
+      d.code === 'RESERVA-DATA' ||
+      d.type === 'Reserva' ||
+      /Reserva/i.test(d.title || '')
+  );
+  return doc?.date?.trim() || '';
+}
+
+export function getAgentDeceasedDate(agent: Agent): string {
+  if (agent.deceasedDate && agent.deceasedDate.trim()) return agent.deceasedDate.trim();
+  const doc = (agent.documents || []).find(
+    (d) =>
+      d.code === 'OBITO-DATA' ||
+      d.type === 'Honra' ||
+      /Falecimento|Óbito|Louvor/i.test(d.title || '')
+  );
+  return doc?.date?.trim() || '';
+}
+
+export function getAgentCondolenceNote(agent: Agent): string {
+  if (agent.condolenceNote && agent.condolenceNote.trim()) return agent.condolenceNote.trim();
+  if (agent.status === 'FALECIDO' && agent.notes && agent.notes.trim()) {
+    return agent.notes.trim();
+  }
+  return '';
+}
+

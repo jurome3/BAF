@@ -66,6 +66,9 @@ export interface Agent {
   nfcTagId: string;
   accessLevel: string;
   notes?: string;
+  reserveDate?: string; // YYYY-MM-DD (Data de passagem à reserva)
+  deceasedDate?: string; // YYYY-MM-DD (Data de falecimento)
+  condolenceNote?: string; // Nota de pêsames (Pasta de Honra)
   createdAt: string;
   updatedAt: string;
   missionHistory: MissionHistoryItem[];

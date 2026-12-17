@@ -1,8 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { X, RotateCw, FileDown } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { X, RotateCw } from 'lucide-react';
 import { Agent } from '../types/dga';
-import { OfficialDGACard } from './OfficialDGACard';
-import { exportAgentCredentialPDF } from '../utils/exportUtils';
+import {
+  CARD_BG_ROSETTE_URL,
+  CARD_BG_WAVES_URL,
+  CARD_SEAL_URL,
+  COMMANDER_STAMP_URL,
+  GB_CREST_URL,
+  OfficialDGACard,
+} from './OfficialDGACard';
 
 interface DigitalIDCardModalProps {
   agent: Agent;
@@ -10,13 +16,166 @@ interface DigitalIDCardModalProps {
   onOpenPublicVerify?: (agentId: string) => void;
 }
 
+const BafSealLoader: React.FC = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    aria-label="A carregar cartão oficial BAF"
+    className="flex flex-col items-center justify-center gap-3.5 select-none"
+  >
+    <div className="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center">
+      {/* Subtle circular seal track */}
+      <svg
+        viewBox="0 0 120 120"
+        className="absolute inset-0 w-full h-full"
+        aria-hidden="true"
+      >
+        <circle
+          cx="60"
+          cy="60"
+          r="52"
+          fill="#FFFEFA"
+          stroke="#E5D7B8"
+          strokeWidth="3.5"
+        />
+        <circle
+          cx="60"
+          cy="60"
+          r="45"
+          fill="none"
+          stroke="#D8C292"
+          strokeWidth="1"
+          strokeDasharray="3 3"
+          opacity="0.75"
+        />
+      </svg>
+
+      {/* Animated circular loading border */}
+      <svg
+        viewBox="0 0 120 120"
+        style={{ animationDuration: '1.15s' }}
+        className="absolute inset-0 w-full h-full animate-spin"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="bafLoaderRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#A94F48" />
+            <stop offset="50%" stopColor="#B0843C" />
+            <stop offset="100%" stopColor="#467C65" />
+          </linearGradient>
+        </defs>
+        <circle
+          cx="60"
+          cy="60"
+          r="52"
+          fill="none"
+          stroke="url(#bafLoaderRingGrad)"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+          strokeDasharray="92 240"
+        />
+      </svg>
+
+      {/* Center BAF seal lettering (exact styling from OfficialDGACard seal) */}
+      <svg
+        viewBox="0 0 120 120"
+        className="relative z-10 w-[76%] h-[76%]"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="bafLoaderTextGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#A94F48" />
+            <stop offset="50%" stopColor="#B0843C" />
+            <stop offset="100%" stopColor="#467C65" />
+          </linearGradient>
+        </defs>
+        <text
+          x="60"
+          y="62"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill="url(#bafLoaderTextGrad)"
+          fillOpacity="0.88"
+          stroke="#3C2D22"
+          strokeWidth="0.85"
+          strokeOpacity="0.55"
+          paintOrder="stroke fill"
+          fontSize="30"
+          fontWeight="900"
+          letterSpacing="3.5"
+          fontFamily="'Plus Jakarta Sans', sans-serif"
+        >
+          BAF
+        </text>
+      </svg>
+    </div>
+
+    <p className="font-display text-xs sm:text-[13px] font-bold tracking-wide text-[#0F2A56]">
+      A carregar cartão oficial...
+    </p>
+  </div>
+);
+
 export const DigitalIDCardModal: React.FC<DigitalIDCardModalProps> = ({
   agent,
   onClose,
 }) => {
   const [flipped, setFlipped] = useState(false);
   const [qrUrl, setQrUrl] = useState<string>('');
-  const [exportingPdf, setExportingPdf] = useState(false);
+  const [frontReady, setFrontReady] = useState(false);
+  const [assetsReady, setAssetsReady] = useState(false);
+  const [minDelayDone, setMinDelayDone] = useState(false);
+  const [forceReady, setForceReady] = useState(false);
+
+  const handleFrontReady = useCallback(() => {
+    setFrontReady(true);
+  }, []);
+
+  useEffect(() => {
+    setFrontReady(false);
+    setAssetsReady(false);
+    setMinDelayDone(false);
+    setForceReady(false);
+
+    let active = true;
+
+    const minTimer = window.setTimeout(() => {
+      if (active) setMinDelayDone(true);
+    }, 650);
+
+    const maxTimer = window.setTimeout(() => {
+      if (active) setForceReady(true);
+    }, 3500);
+
+    const urlsToPreload = [
+      CARD_BG_WAVES_URL,
+      CARD_BG_ROSETTE_URL,
+      CARD_SEAL_URL,
+      GB_CREST_URL,
+      COMMANDER_STAMP_URL,
+      ...(agent.photoUrl ? [agent.photoUrl] : []),
+    ];
+
+    Promise.all(
+      urlsToPreload.map(
+        (src) =>
+          new Promise<void>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+            img.src = src;
+          })
+      )
+    ).then(() => {
+      if (active) setAssetsReady(true);
+    });
+
+    return () => {
+      active = false;
+      window.clearTimeout(minTimer);
+      window.clearTimeout(maxTimer);
+    };
+  }, [agent.id, agent.photoUrl]);
 
   useEffect(() => {
     let active = true;
@@ -38,14 +197,7 @@ export const DigitalIDCardModal: React.FC<DigitalIDCardModalProps> = ({
     };
   }, [agent.id]);
 
-  const handleDownloadPdf = async () => {
-    setExportingPdf(true);
-    try {
-      await exportAgentCredentialPDF(agent);
-    } finally {
-      setExportingPdf(false);
-    }
-  };
+  const isCardLoaded = (frontReady && assetsReady && Boolean(qrUrl) && minDelayDone) || forceReady;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
@@ -54,8 +206,9 @@ export const DigitalIDCardModal: React.FC<DigitalIDCardModalProps> = ({
         <div className="relative flex items-center justify-center min-h-[38px]">
           <button
             type="button"
+            disabled={!isCardLoaded}
             onClick={() => setFlipped((prev) => !prev)}
-            className="px-4 py-2 rounded-xl bg-[#F4F6FA] hover:bg-[#E8EEF7] border border-slate-200 text-xs font-semibold text-[#0F2A56] flex items-center gap-2 transition cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#F4F6FA] hover:bg-[#E8EEF7] disabled:opacity-50 disabled:cursor-not-allowed border border-slate-200 text-xs font-semibold text-[#0F2A56] flex items-center gap-2 transition cursor-pointer"
           >
             <RotateCw className="w-4 h-4" />
             <span>{flipped ? 'Ver Frente' : 'Virar Verso'}</span>
@@ -71,38 +224,47 @@ export const DigitalIDCardModal: React.FC<DigitalIDCardModalProps> = ({
           </button>
         </div>
 
-        {/* 3D Flip Card Stage (9:5 PVC Standard) */}
-        <div className="perspective-1200 w-full max-w-[650px] mx-auto">
+        {/* 3D Flip Card Stage (9:5 PVC Standard) with BAF Seal Circular Loading State */}
+        <div className="relative perspective-1200 w-full max-w-[650px] mx-auto">
+          {!isCardLoaded && (
+            <div className="absolute inset-0 z-20 rounded-2xl bg-[#FAF6EC]/95 border border-[#DFC99B] flex items-center justify-center shadow-inner">
+              <BafSealLoader />
+            </div>
+          )}
+
           <div
-            onClick={() => setFlipped((prev) => !prev)}
-            style={{ transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-            className={`relative w-full aspect-[9/5] preserve-3d cursor-pointer ${
-              flipped ? 'rotate-y-180' : ''
-            }`}
+            onClick={() => {
+              if (isCardLoaded) setFlipped((prev) => !prev);
+            }}
+            style={{
+              transition:
+                'transform 650ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease',
+            }}
+            className={`relative w-full aspect-[9/5] preserve-3d ${
+              isCardLoaded ? 'opacity-100 cursor-pointer' : 'opacity-0 pointer-events-none'
+            } ${flipped ? 'rotate-y-180' : ''}`}
           >
             {/* FRONT FACE */}
             <div className="absolute inset-0 backface-hidden">
-              <OfficialDGACard agent={agent} side="front" qrDataUrl={qrUrl} className="shadow-xl" />
+              <OfficialDGACard
+                agent={agent}
+                side="front"
+                qrDataUrl={qrUrl}
+                onReady={handleFrontReady}
+                className="shadow-xl"
+              />
             </div>
 
             {/* BACK FACE */}
             <div className="absolute inset-0 backface-hidden rotate-y-180">
-              <OfficialDGACard agent={agent} side="back" qrDataUrl={qrUrl} className="shadow-xl" />
+              <OfficialDGACard
+                agent={agent}
+                side="back"
+                qrDataUrl={qrUrl}
+                className="shadow-xl"
+              />
             </div>
           </div>
-        </div>
-
-        {/* Bottom Action Button: Centered PDF Export */}
-        <div className="flex items-center justify-center pt-1">
-          <button
-            type="button"
-            disabled={exportingPdf}
-            onClick={handleDownloadPdf}
-            className="px-5 py-2.5 rounded-xl bg-[#0F2A56] hover:bg-[#16386F] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-2 transition cursor-pointer"
-          >
-            <FileDown className="w-4 h-4" />
-            <span>{exportingPdf ? 'A gerar PDF...' : 'Exportar PDF PVC (9×5)'}</span>
-          </button>
         </div>
       </div>
     </div>

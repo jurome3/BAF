@@ -227,7 +227,8 @@ export default function App() {
 
   // CRUD handlers (Optimistic UI + Supabase Cloud Sync + Offline Queue)
   const handleSaveAgent = (saved: Agent) => {
-    const exists = agents.some((a) => a.id === saved.id);
+    const previousAgent = agents.find((a) => a.id === saved.id);
+    const exists = Boolean(previousAgent);
     const updated = exists
       ? agents.map((a) => (a.id === saved.id ? saved : a))
       : [saved, ...agents];
@@ -236,9 +237,27 @@ export default function App() {
     saveAgents(updated);
 
     setEditingAgent(null);
-    setSelectedAgentId(saved.id);
-    setPinnedView('agent_detail');
-    showToast(exists ? 'Dossier do agente atualizado.' : 'Novo agente registado com sucesso.');
+    if (previousAgent && previousAgent.status !== 'RESERVA' && saved.status === 'RESERVA') {
+      setSelectedAgentId(null);
+      setPinnedView('reserve');
+      showToast('Agente enviado para a Pasta de Reserva.');
+    } else if (
+      previousAgent &&
+      previousAgent.status !== 'FALECIDO' &&
+      saved.status === 'FALECIDO'
+    ) {
+      setSelectedAgentId(null);
+      setPinnedView('honor_archive');
+      showToast('Agente enviado para a Pasta de Honra.');
+    } else if (previousAgent && previousAgent.status !== 'ATIVO' && saved.status === 'ATIVO') {
+      setSelectedAgentId(saved.id);
+      setPinnedView('agent_detail');
+      showToast('Agente reativado no serviço ativo.');
+    } else {
+      setSelectedAgentId(saved.id);
+      setPinnedView('agent_detail');
+      showToast(exists ? 'Dossier do agente atualizado.' : 'Novo agente registado com sucesso.');
+    }
 
     if (authToken) {
       void saveCloudAgent(authToken, saved)
@@ -463,27 +482,29 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      {/* Global Top Header */}
-      <GlobalHeader
-        title={VIEW_TITLES[activeView]}
-        user={currentUser}
-        agents={agents}
-        sidebarExpanded={sidebarExpanded}
-        onToggleSidebar={() => {
-          if (window.innerWidth < 1024) {
-            setMobileMenuOpen((prev) => !prev);
-          } else {
-            setSidebarExpanded((prev) => !prev);
-          }
-        }}
-        onAddAgent={handleStartNewAgent}
-        onNavigate={(view) => {
-          setPreviewView(null);
-          setPinnedView(view);
-        }}
-        onSelectAgent={handleOpenAgentDetail}
-        onLogout={handleLogout}
-      />
+      {/* Global Top Header (hidden on Agent Detail View) */}
+      {activeView !== 'agent_detail' && (
+        <GlobalHeader
+          title={VIEW_TITLES[activeView]}
+          user={currentUser}
+          agents={agents}
+          sidebarExpanded={sidebarExpanded}
+          onToggleSidebar={() => {
+            if (window.innerWidth < 1024) {
+              setMobileMenuOpen((prev) => !prev);
+            } else {
+              setSidebarExpanded((prev) => !prev);
+            }
+          }}
+          onAddAgent={handleStartNewAgent}
+          onNavigate={(view) => {
+            setPreviewView(null);
+            setPinnedView(view);
+          }}
+          onSelectAgent={handleOpenAgentDetail}
+          onLogout={handleLogout}
+        />
+      )}
 
       {/* Main Content Area synced with Sidebar margin-left */}
       <main
@@ -491,7 +512,16 @@ export default function App() {
           transition: 'margin-left 300ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
         className={`${
-          activeView === 'dashboard' ? 'p-0' : 'px-4 sm:px-6 lg:px-8 py-6'
+          activeView === 'dashboard' ||
+          activeView === 'agent_detail' ||
+          activeView === 'agents' ||
+          activeView === 'dept_direcao_geral' ||
+          activeView === 'dept_fiscalizacao' ||
+          activeView === 'dept_fronteiras' ||
+          activeView === 'reserve' ||
+          activeView === 'honor_archive'
+            ? 'p-0'
+            : 'px-4 sm:px-6 lg:px-8 py-6'
         } ${
           activeView === 'agent_detail' && selectedAgent
             ? 'pb-24'
@@ -597,7 +627,7 @@ export default function App() {
           <AgentListView
             agents={honorAgentsList}
             title="Arquivo de Honra"
-            subtitle="Homenagem In Memoriam"
+            subtitle="Homenagem Em Memória"
             permissions={currentUser.permissions}
             onSelectAgent={handleOpenAgentDetail}
             onEditAgent={handleStartEditAgent}
@@ -610,6 +640,7 @@ export default function App() {
         {activeView === 'agent_detail' && selectedAgent && (
           <AgentDetailView
             agent={selectedAgent}
+            currentUser={currentUser}
             permissions={currentUser.permissions}
             sidebarExpanded={sidebarExpanded}
             onBack={() => setPinnedView('agents')}
@@ -617,6 +648,7 @@ export default function App() {
             onEdit={handleStartEditAgent}
             onDelete={handleDeleteAgent}
             onInspectTerminal={handleInspectTerminal}
+            onLogout={handleLogout}
           />
         )}
 

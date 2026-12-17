@@ -341,7 +341,7 @@ export const SEED_AGENTS: Agent[] = [
     cardNumber: 'BAF-2023-0084',
     agentCode: 'F04384',
     fullName: 'Manuel Vieira Có',
-    operationalRole: 'Chefe de Posto Aduaneiro (In Memoriam)',
+    operationalRole: 'Chefe de Posto Aduaneiro (Em Memória)',
     department: 'FRONTEIRAS',
     rankCategory: 'Verificadores e Fiscais',
     rankTitle: 'Verificador Principal',
