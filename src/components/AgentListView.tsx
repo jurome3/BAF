@@ -115,15 +115,33 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
   const activeFilterCount =
     (!fixedDepartment && selectedDept ? 1 : 0) + (selectedRank ? 1 : 0) + (selectedBlood ? 1 : 0);
 
+  const [activeAgentId, setActiveAgentId] = useState<string | null>(null);
+  const touchReleaseTimerRef = useRef<number | null>(null);
+
+  const updateAgentFromPoint = (clientX: number, clientY: number) => {
+    const el = document.elementFromPoint(clientX, clientY);
+    const id = el?.closest('[data-agent-card]')?.getAttribute('data-agent-card') || null;
+    setActiveAgentId(id);
+  };
+
+  const handleTouchRelease = () => {
+    if (touchReleaseTimerRef.current) {
+      window.clearTimeout(touchReleaseTimerRef.current);
+    }
+    touchReleaseTimerRef.current = window.setTimeout(() => {
+      setActiveAgentId(null);
+    }, 180);
+  };
+
   return (
-    <section aria-label={title} className="w-full min-h-[calc(100vh-4.5rem)] bg-[#FBF9F3]">
+    <section aria-label={title} className="w-full min-h-[calc(100vh-4.5rem)] baf-canvas-bg">
       {/* 1. EXECUTIVE NAVY INSTITUTIONAL HEADER + GOLD ORNAMENTAL TRIM */}
       <div className="relative bg-gradient-to-r from-[#091D40] via-[#0F2A56] to-[#091D40] text-white px-2.5 sm:px-5 py-3">
-        <div className="grid grid-cols-[44px_1fr_44px] sm:grid-cols-[48px_1fr_48px] items-center gap-2">
+        <div className="grid grid-cols-[44px_1fr_44px] sm:grid-cols-[48px_1fr_48px] md:grid-cols-1 items-center gap-2">
           <img
             src={GB_CREST_URL}
             alt="Brasão da República da Guiné-Bissau"
-            className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0"
+            className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 md:hidden"
           />
           <div className="min-w-0 text-center space-y-0.5">
             <p className="font-display text-xs sm:text-sm font-extrabold tracking-[0.04em] text-white uppercase leading-tight">
@@ -136,7 +154,7 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
               Sistema Integrado de Gestão de Cartões BAF
             </p>
           </div>
-          <div aria-hidden="true" />
+          <div aria-hidden="true" className="md:hidden" />
         </div>
       </div>
 
@@ -397,16 +415,46 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
             </div>
           </div>
         ) : viewMode === 'grid' ? (
-          <div className="w-full px-[2pt] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
+          <div
+            onPointerLeave={() => setActiveAgentId(null)}
+            onTouchStart={(e) => {
+              if (touchReleaseTimerRef.current) {
+                window.clearTimeout(touchReleaseTimerRef.current);
+              }
+              const t = e.touches[0];
+              if (t) updateAgentFromPoint(t.clientX, t.clientY);
+            }}
+            onTouchMove={(e) => {
+              const t = e.touches[0];
+              if (t) updateAgentFromPoint(t.clientX, t.clientY);
+            }}
+            onTouchEnd={handleTouchRelease}
+            onTouchCancel={() => setActiveAgentId(null)}
+            className="w-full px-[2pt] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3"
+          >
             {displayedAgents.map((agent) => {
               const isDeceased = agent.status === 'FALECIDO';
               const patente = getAgentPatente(agent);
+              const isActive = activeAgentId === agent.id;
 
               return (
                 <article
                   key={agent.id}
+                  data-agent-card={agent.id}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') setActiveAgentId(agent.id);
+                  }}
+                  onPointerLeave={(e) => {
+                    if (e.pointerType !== 'touch' && activeAgentId === agent.id) {
+                      setActiveAgentId(null);
+                    }
+                  }}
                   onClick={() => onSelectAgent(agent)}
-                  className="group relative w-full bg-[#FFFEFA] rounded-[10pt] border border-[#DFC99B] hover:border-[#C29734] transition-all duration-200 cursor-pointer flex flex-col overflow-hidden"
+                  className={`group relative w-full bg-[#FFFEFA] rounded-[10pt] border transition-all duration-300 ease-out cursor-pointer flex flex-col overflow-hidden will-change-transform ${
+                    isActive
+                      ? 'border-[#C29734] -translate-y-1.5 scale-[1.02] shadow-[0_16px_32px_-12px_rgba(15,42,86,0.28),0_0_0_1px_rgba(194,151,52,0.4)] z-10'
+                      : 'border-[#DFC99B] shadow-2xs'
+                  }`}
                 >
                   <div className="overflow-hidden flex flex-col flex-1 bg-white">
                     {/* Portrait Photo Area with Integrated High-Contrast Info Overlay */}
@@ -418,12 +466,16 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"
-                          className={`w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03] ${
-                            isDeceased ? 'grayscale contrast-110' : ''
-                          }`}
+                          className={`w-full h-full object-cover object-top transition-transform duration-500 ease-out ${
+                            isActive ? 'scale-[1.07]' : 'scale-100'
+                          } ${isDeceased ? 'grayscale contrast-110' : ''}`}
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-[#E8EEF7] text-[#0F2A56] font-display text-3xl font-bold">
+                        <div
+                          className={`w-full h-full flex items-center justify-center bg-[#E8EEF7] text-[#0F2A56] font-display text-3xl font-bold transition-transform duration-500 ease-out ${
+                            isActive ? 'scale-[1.05]' : 'scale-100'
+                          }`}
+                        >
                           {agent.fullName
                             .split(' ')
                             .slice(0, 2)
@@ -432,14 +484,30 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
                         </div>
                       )}
 
+                      {/* Sweeping Gold Light Sheen on Hover / Touch Slide */}
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/25 to-transparent -skew-x-12 transition-transform duration-700 ease-out ${
+                          isActive ? 'translate-x-[340%]' : '-translate-x-full'
+                        }`}
+                      />
+
                       {/* Top-Left Red Blood Type Pill */}
-                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#C81E2B] text-white text-[11px] font-mono font-bold shadow-xs flex items-center gap-1">
+                      <span
+                        className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#C81E2B] text-white text-[11px] font-mono font-bold shadow-xs flex items-center gap-1 transition-transform duration-300 ${
+                          isActive ? 'scale-105' : ''
+                        }`}
+                      >
                         <Droplets className="w-3 h-3" />
                         <span>{agent.bloodType}</span>
                       </span>
 
                       {/* Top-Right Dark Navy Department Pill */}
-                      <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#0F2A56] text-white text-[10.5px] font-bold shadow-xs">
+                      <span
+                        className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#0F2A56] text-white text-[10.5px] font-bold shadow-xs transition-transform duration-300 ${
+                          isActive ? 'scale-105' : ''
+                        }`}
+                      >
                         {DEPARTMENT_SHORT_LABELS[agent.department]}
                       </span>
 
@@ -454,7 +522,11 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
 
                       {/* Bottom High-Contrast Info Overlay Inside Photo (Vertical Stack) */}
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#061329]/95 via-[#091D40]/82 to-transparent pt-14 pb-3 px-3">
-                        <div className="flex flex-col items-start gap-1">
+                        <div
+                          className={`flex flex-col items-start gap-1 transition-transform duration-300 ease-out ${
+                            isActive ? '-translate-y-1' : 'translate-y-0'
+                          }`}
+                        >
                           {/* 1. Número */}
                           <span className="inline-block max-w-full truncate px-2 py-0.5 rounded-[5pt] bg-[#07152E]/80 backdrop-blur-xs border border-[#F4CA4B]/80 font-mono text-[10.5px] font-extrabold text-[#F8DC7A] shadow-xs">
                             Nº : {agent.cardNumber}
@@ -500,9 +572,26 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
                     <th className="py-3 px-4 text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EFE7D6] text-xs">
+                <tbody
+                  onPointerLeave={() => setActiveAgentId(null)}
+                  onTouchStart={(e) => {
+                    if (touchReleaseTimerRef.current) {
+                      window.clearTimeout(touchReleaseTimerRef.current);
+                    }
+                    const t = e.touches[0];
+                    if (t) updateAgentFromPoint(t.clientX, t.clientY);
+                  }}
+                  onTouchMove={(e) => {
+                    const t = e.touches[0];
+                    if (t) updateAgentFromPoint(t.clientX, t.clientY);
+                  }}
+                  onTouchEnd={handleTouchRelease}
+                  onTouchCancel={() => setActiveAgentId(null)}
+                  className="divide-y divide-[#EFE7D6] text-xs"
+                >
                   {displayedAgents.map((agent) => {
                     const patente = getAgentPatente(agent);
+                    const isActive = activeAgentId === agent.id;
                     const statusLabel =
                       agent.status === 'ATIVO'
                         ? 'Ativo'
@@ -519,8 +608,19 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
                     return (
                       <tr
                         key={agent.id}
+                        data-agent-card={agent.id}
+                        onPointerEnter={(e) => {
+                          if (e.pointerType !== 'touch') setActiveAgentId(agent.id);
+                        }}
+                        onPointerLeave={(e) => {
+                          if (e.pointerType !== 'touch' && activeAgentId === agent.id) {
+                            setActiveAgentId(null);
+                          }
+                        }}
                         onClick={() => onSelectAgent(agent)}
-                        className="hover:bg-[#FAF6EC]/70 cursor-pointer transition-colors"
+                        className={`cursor-pointer transition-all duration-200 ${
+                          isActive ? 'bg-[#FAF4E4] shadow-[inset_3px_0_0_#C29734]' : ''
+                        }`}
                       >
                         <td className="py-2.5 px-4">
                           <div className="flex items-center gap-2.5">
@@ -528,10 +628,16 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
                               <img
                                 src={agent.photoUrl}
                                 alt={agent.fullName}
-                                className="w-9 h-9 rounded-[10pt] object-cover object-top border border-[#DFC99B] shrink-0"
+                                className={`w-9 h-9 rounded-[10pt] object-cover object-top border border-[#DFC99B] shrink-0 transition-transform duration-300 ${
+                                  isActive ? 'scale-110' : ''
+                                }`}
                               />
                             ) : (
-                              <div className="w-9 h-9 rounded-[10pt] bg-[#E8EEF7] text-[#0F2A56] font-bold flex items-center justify-center shrink-0">
+                              <div
+                                className={`w-9 h-9 rounded-[10pt] bg-[#E8EEF7] text-[#0F2A56] font-bold flex items-center justify-center shrink-0 transition-transform duration-300 ${
+                                  isActive ? 'scale-110' : ''
+                                }`}
+                              >
                                 {agent.fullName.slice(0, 2).toUpperCase()}
                               </div>
                             )}

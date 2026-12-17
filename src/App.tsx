@@ -42,6 +42,7 @@ const CustomsTerminalView = lazyWithRetry(() => import('./components/CustomsTerm
 const BioScannerView = lazyWithRetry(() => import('./components/BioScannerView'));
 const SettingsView = lazyWithRetry(() => import('./components/SettingsView'));
 const PublicVerificationView = lazyWithRetry(() => import('./components/PublicVerificationView'));
+const PrintView = lazyWithRetry(() => import('./components/PrintView'));
 
 const VIEW_TITLES: Record<AppView, string> = {
   dashboard: 'Painel Central',
@@ -88,6 +89,29 @@ export default function App() {
     return id;
   });
   const [cloudVerifyAgent, setCloudVerifyAgent] = useState<Agent | null>(null);
+  const [routeLocation, setRouteLocation] = useState<{ pathname: string; search: string }>(() => ({
+    pathname: typeof window !== 'undefined' ? window.location.pathname : '/',
+    search: typeof window !== 'undefined' ? window.location.search : '',
+  }));
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setRouteLocation({
+        pathname: window.location.pathname,
+        search: window.location.search,
+      });
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateToPrintRoute = (routePath: string) => {
+    window.history.pushState({}, '', routePath);
+    setRouteLocation({
+      pathname: window.location.pathname,
+      search: window.location.search,
+    });
+  };
 
   // Navigation state with Hover-to-Open & Click-to-Pin
   const [pinnedView, setPinnedView] = useState<AppView>('dashboard');
@@ -396,6 +420,23 @@ export default function App() {
     setPinnedView('terminal');
   };
 
+  // Isolated High-Precision CR-80 Print Route (/print/:id or /print/bulk?ids=...&side=...)
+  if (routeLocation.pathname.startsWith('/print/')) {
+    return (
+      <Suspense fallback={<ViewLoader />}>
+        <PrintView
+          agents={agents}
+          pathname={routeLocation.pathname}
+          search={routeLocation.search}
+          onExit={() => {
+            window.history.pushState({}, '', '/');
+            setRouteLocation({ pathname: '/', search: '' });
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   // Public QR Verification Screen (?verify=ID)
   if (publicVerifyId) {
     const matched =
@@ -463,7 +504,7 @@ export default function App() {
   const archiveBadgeCount = reserveAgentsList.length + honorAgentsList.length;
 
   return (
-    <div className="min-h-screen bg-[#F4F6FA] text-slate-900">
+    <div className="min-h-screen baf-canvas-bg text-slate-900">
       {/* Curved Sliding Sidebar */}
       <Sidebar
         pinnedView={pinnedView}
@@ -654,7 +695,11 @@ export default function App() {
 
         {activeView === 'print_cards' && (
           <Suspense fallback={<ViewLoader />}>
-            <PrintCardsView agents={agents} onOpenCredential={setCredentialAgent} />
+            <PrintCardsView
+              agents={agents}
+              onOpenCredential={setCredentialAgent}
+              onOpenPrintRoute={navigateToPrintRoute}
+            />
           </Suspense>
         )}
 

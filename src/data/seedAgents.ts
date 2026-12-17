@@ -1,6 +1,6 @@
 import { Agent, UserAccount } from '../types/dga';
 
-export const DGA_EMBLEM_URL = '/src/assets/images/dga_customs_emblem_1797291036778.jpg';
+export const DGA_EMBLEM_URL = '/assets/gb-coat-of-arms.webp';
 
 export const PORTRAIT_ASSETS = {
   director: '/assets/portraits/director.webp',

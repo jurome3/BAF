@@ -3,7 +3,6 @@ import {
   Archive,
   ArrowLeft,
   Award,
-  BookmarkCheck,
   Briefcase,
   Calendar,
   Camera,
@@ -170,7 +169,6 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
     existingAgent ? getAgentCondolenceNote(existingAgent) : ''
   );
   const [processingPhoto, setProcessingPhoto] = useState(false);
-  const [draftFeedback, setDraftFeedback] = useState(false);
 
   // File & camera upload refs
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -506,31 +504,6 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
     documents: existingAgent?.documents || [],
   };
 
-  const handleSaveDraft = () => {
-    try {
-      localStorage.setItem(
-        DRAFT_STORAGE_KEY,
-        JSON.stringify({
-          cardNumber,
-          agentCode,
-          fullName,
-          patente,
-          bloodType,
-          issueDate,
-          validUntil,
-          funcao,
-          postLocation,
-          biNumber,
-          biIssueDate,
-        })
-      );
-      setDraftFeedback(true);
-      window.setTimeout(() => setDraftFeedback(false), 2600);
-    } catch {
-      // ignore storage quota errors
-    }
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !cardNumber.trim()) return;
@@ -633,7 +606,7 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className="min-h-screen bg-[#F3F6FA] flex flex-col relative overflow-x-hidden"
+      className="min-h-screen baf-canvas-bg flex flex-col relative overflow-x-hidden"
     >
       {/* Top Guinea-Bissau Tricolor Flag Ribbon with Stars */}
       <div className="sticky top-0 z-40">
@@ -681,34 +654,17 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
             </div>
           </div>
 
-          <div className={`${isEditing ? 'flex' : 'hidden md:flex'} items-center gap-2 shrink-0`}>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="px-3.5 sm:px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer"
-            >
-              Cancelar
-            </button>
-            {!isEditing && (
+          {isEditing && (
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleSaveDraft}
-                className="px-4 py-2 rounded-xl border border-[#C6D5EA] bg-[#EEF4FC] hover:bg-[#E1ECFA] text-xs font-bold text-[#0F2A56] flex items-center gap-1.5 transition cursor-pointer"
+                onClick={onCancel}
+                className="px-3.5 sm:px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer"
               >
-                <BookmarkCheck className="w-3.5 h-3.5" />
-                <span>{draftFeedback ? 'Rascunho Guardado' : 'Guardar Rascunho'}</span>
+                Cancelar
               </button>
-            )}
-            <button
-              type="submit"
-              className={`${
-                isEditing ? 'hidden md:flex' : 'flex'
-              } px-4 py-2 rounded-xl bg-[#0F2A56] hover:bg-[#16386F] text-white text-xs font-bold items-center gap-1.5 shadow-xs transition cursor-pointer`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{isEditing ? 'Confirmar Alterações' : 'Guardar e Emitir Registo'}</span>
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1363,22 +1319,13 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
 
           <div className="flex items-center gap-2.5 ml-auto">
             {!isEditing && (
-              <>
-                <button
-                  type="button"
-                  onClick={onCancel}
-                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveDraft}
-                  className="px-4 py-2 rounded-xl border border-[#C6D5EA] bg-[#EEF4FC] hover:bg-[#E1ECFA] text-xs sm:text-sm font-bold text-[#0F2A56] transition cursor-pointer"
-                >
-                  {draftFeedback ? 'Rascunho Guardado' : 'Guardar Rascunho'}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={onCancel}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition cursor-pointer"
+              >
+                Cancelar
+              </button>
             )}
             <button
               type="submit"

@@ -20,16 +20,6 @@ interface LoginScreenProps {
   onSupabaseLoginSuccess?: (user: UserAccount, token: string) => void;
 }
 
-function getInitials(name: string): string {
-  const cleaned = name
-    .replace(/^(Dr\.|Dra\.|Insp\.|Ag\.|Maj\.|Cap\.)\s+/i, '')
-    .trim();
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'BF';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   users,
   supabaseConfigured = false,
@@ -111,7 +101,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const passwordFloating = passwordFocused || password.length > 0;
 
   return (
-    <div className="min-h-screen bg-[#F3F6FB] flex flex-col justify-between relative overflow-hidden">
+    <div className="min-h-screen baf-canvas-bg flex flex-col justify-between relative overflow-hidden">
       {/* Top Guinea-Bissau Tricolor Flag Ribbon with Stars */}
       <div
         aria-hidden="true"
@@ -160,7 +150,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <div className="w-24 h-24 rounded-full bg-white border-2 border-[#E3CE96] shadow-[0_8px_24px_-6px_rgba(15,42,86,0.16)] p-2 mb-4 flex items-center justify-center overflow-hidden">
               <img
                 src={DGA_EMBLEM_URL}
-                alt="Brasão da Brigada de Acção Fiscal"
+                alt="Brasão da República da Guiné-Bissau"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain rounded-full"
               />
@@ -387,60 +377,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <ShieldCheck className="w-4 h-4 text-[#B8860B]" />
               <span>Modo de Demonstração</span>
             </button>
-
-            {/* Cached Local Profiles (M3 Surface Tonal Cards) */}
-            <div className="mt-5 pt-4 border-t border-slate-100">
-              <p className="text-xs font-medium text-slate-600 mb-3">
-                Perfis em cache local (arranque instantâneo):
-              </p>
-              <div className="grid grid-cols-1 gap-2">
-                {users.slice(0, 3).map((u) => {
-                  const roleBadge =
-                    u.role === 'SUPER_ADMIN'
-                      ? {
-                          label: 'Super Admin',
-                          cls: 'bg-[#FBF0D1] text-[#8A6108]',
-                        }
-                      : u.role === 'ADMIN'
-                      ? {
-                          label: 'Admin',
-                          cls: 'bg-[#E5E9F0] text-[#334155]',
-                        }
-                      : {
-                          label: 'Agente',
-                          cls: 'bg-[#DCFCE7] text-[#15803D]',
-                        };
-
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() =>
-                        onLoginSuccess({ ...u, lastLoginAt: new Date().toISOString() })
-                      }
-                      className="w-full text-left px-3.5 py-2.5 rounded-2xl bg-[#F7F9FC] hover:bg-[#EEF3FB] border border-slate-200/80 flex items-center justify-between gap-3 transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-9 h-9 rounded-full bg-[#DCE7FA] text-[#1A56DB] font-display text-xs font-bold flex items-center justify-center shrink-0">
-                          {getInitials(u.name)}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-[13px] font-bold text-[#0F2A56] truncate">
-                            {u.name}
-                          </p>
-                          <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
-                        </div>
-                      </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${roleBadge.cls}`}
-                      >
-                        {roleBadge.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         </div>
       </div>

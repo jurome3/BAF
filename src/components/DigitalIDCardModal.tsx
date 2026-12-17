@@ -239,29 +239,40 @@ export const DigitalIDCardModal: React.FC<DigitalIDCardModalProps> = ({
             style={{
               transition:
                 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease',
+              WebkitTransformStyle: 'preserve-3d',
             }}
             className={`relative w-full aspect-[9/5] preserve-3d ${
               isCardLoaded ? 'opacity-100 cursor-pointer' : 'opacity-0 pointer-events-none'
-            } ${flipped ? 'rotate-y-180' : ''}`}
+            } ${flipped ? 'rotate-y-180' : 'rotate-y-0'}`}
           >
             {/* FRONT FACE */}
-            <div className="absolute inset-0 backface-hidden">
+            <div
+              style={{ WebkitBackfaceVisibility: 'hidden', backfaceVisibility: 'hidden' }}
+              className={`absolute inset-0 w-full h-full backface-hidden flip-face-front ${
+                flipped ? 'pointer-events-none' : ''
+              }`}
+            >
               <OfficialDGACard
                 agent={agent}
                 side="front"
                 qrDataUrl={qrUrl}
                 onReady={handleFrontReady}
-                className="shadow-xl"
+                className="shadow-xl h-full"
               />
             </div>
 
             {/* BACK FACE */}
-            <div className="absolute inset-0 backface-hidden rotate-y-180">
+            <div
+              style={{ WebkitBackfaceVisibility: 'hidden', backfaceVisibility: 'hidden' }}
+              className={`absolute inset-0 w-full h-full backface-hidden flip-face-back ${
+                !flipped ? 'pointer-events-none' : ''
+              }`}
+            >
               <OfficialDGACard
                 agent={agent}
                 side="back"
                 qrDataUrl={qrUrl}
-                className="shadow-xl"
+                className="shadow-xl h-full"
               />
             </div>
           </div>

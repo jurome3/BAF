@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Building2,
@@ -55,6 +55,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onSelectAgent,
 }) => {
+  const [activeKpiId, setActiveKpiId] = useState<AppView | null>(null);
+  const touchReleaseTimerRef = useRef<number | null>(null);
+
+  const updateKpiFromPoint = (clientX: number, clientY: number) => {
+    const el = document.elementFromPoint(clientX, clientY);
+    const id = el?.closest('[data-kpi-card]')?.getAttribute('data-kpi-card') as AppView | null;
+    setActiveKpiId(id || null);
+  };
+
+  const handleTouchRelease = () => {
+    if (touchReleaseTimerRef.current) {
+      window.clearTimeout(touchReleaseTimerRef.current);
+    }
+    touchReleaseTimerRef.current = window.setTimeout(() => {
+      setActiveKpiId(null);
+    }, 180);
+  };
 
   const activeAgents = useMemo(() => agents.filter((a) => a.status === 'ATIVO'), [agents]);
   const dgCount = activeAgents.filter((a) => a.department === 'DIRECAO_GERAL').length;
@@ -310,7 +327,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   ];
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] bg-[#F4F6FA] relative overflow-x-clip">
+    <div className="min-h-[calc(100vh-5rem)] baf-canvas-bg relative overflow-x-clip">
       {/* Top Horizontal Tricolor Flag Ribbon with 3 Centered Stars */}
       <div aria-hidden="true" className="w-full flex flex-col">
         <div className="h-[4px] w-full bg-[#D8111F]" />
@@ -341,47 +358,97 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Main Content */}
       <section className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* 4 KPI Cards with Gold Corner Ornaments & Illustrated Emblems */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
-          {kpiCards.map((card) => (
-            <button
-              key={card.id}
-              type="button"
-              onClick={() => onNavigate(card.id)}
-              className="group relative text-left bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 hover:border-[#C5AF78] p-3.5 sm:p-6 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[168px] sm:min-h-[214px] overflow-hidden"
-            >
-              <CornerOrnaments />
-
-              <div className="flex items-start justify-between gap-2">
-                <div
-                  className={`w-11 h-11 sm:w-16 sm:h-16 rounded-full ${card.emblemBg} flex items-center justify-center shrink-0 [&>svg]:w-8 [&>svg]:h-8 sm:[&>svg]:w-12 sm:[&>svg]:h-12`}
-                >
-                  {card.emblem}
-                </div>
-                <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 group-hover:text-[#0F2A56] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
-              </div>
-
-              <div className="mt-2.5 sm:mt-4">
-                <p className="font-display tabular-nums text-2xl sm:text-[34px] font-extrabold text-[#0B1D3B] tracking-tight leading-none">
-                  {card.count}
-                </p>
-                <h2 className="font-display text-[13px] sm:text-base font-extrabold text-[#0B1D3B] mt-1.5 sm:mt-2 leading-snug">
-                  {card.title}
-                </h2>
-                <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 line-clamp-1">
-                  {card.subtitle}
-                </p>
-              </div>
-
-              <div className="mt-2.5 sm:mt-4">
+        <div
+          onPointerLeave={() => setActiveKpiId(null)}
+          onTouchStart={(e) => {
+            if (touchReleaseTimerRef.current) {
+              window.clearTimeout(touchReleaseTimerRef.current);
+            }
+            const t = e.touches[0];
+            if (t) updateKpiFromPoint(t.clientX, t.clientY);
+          }}
+          onTouchMove={(e) => {
+            const t = e.touches[0];
+            if (t) updateKpiFromPoint(t.clientX, t.clientY);
+          }}
+          onTouchEnd={handleTouchRelease}
+          onTouchCancel={() => setActiveKpiId(null)}
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5"
+        >
+          {kpiCards.map((card) => {
+            const isActive = activeKpiId === card.id;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                data-kpi-card={card.id}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') setActiveKpiId(card.id);
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType !== 'touch' && activeKpiId === card.id) {
+                    setActiveKpiId(null);
+                  }
+                }}
+                onClick={() => onNavigate(card.id)}
+                className={`group relative text-left rounded-xl sm:rounded-2xl border p-3.5 sm:p-6 transition-all duration-300 ease-out cursor-pointer flex flex-col justify-between min-h-[168px] sm:min-h-[214px] overflow-hidden will-change-transform ${
+                  isActive
+                    ? 'bg-gradient-to-br from-white via-white to-[#FFF8E6] border-[#C5AF78] -translate-y-1.5 scale-[1.025] shadow-[0_14px_28px_-10px_rgba(15,42,86,0.22),0_0_0_1px_rgba(197,175,120,0.35)]'
+                    : 'bg-white border-slate-200/90 shadow-xs'
+                }`}
+              >
+                {/* Sweeping Gold Gloss Overlay */}
                 <span
-                  className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold max-w-full ${card.badgeBg}`}
-                >
-                  {card.badgeIcon}
-                  <span className="truncate">{card.badgeLabel}</span>
-                </span>
-              </div>
-            </button>
-          ))}
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-[#F4CA4B]/20 to-transparent -skew-x-12 transition-transform duration-700 ease-out ${
+                    isActive ? 'translate-x-[340%]' : '-translate-x-full'
+                  }`}
+                />
+
+                <CornerOrnaments />
+
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <div
+                    className={`w-11 h-11 sm:w-16 sm:h-16 rounded-full ${card.emblemBg} flex items-center justify-center shrink-0 [&>svg]:w-8 [&>svg]:h-8 sm:[&>svg]:w-12 sm:[&>svg]:h-12 transition-transform duration-300 ease-out ${
+                      isActive ? 'scale-110 -rotate-3' : ''
+                    }`}
+                  >
+                    {card.emblem}
+                  </div>
+                  <ArrowUpRight
+                    className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-all duration-300 shrink-0 ${
+                      isActive
+                        ? 'text-[#0F2A56] translate-x-1 -translate-y-1 scale-110'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                </div>
+
+                <div className="relative z-10 mt-2.5 sm:mt-4">
+                  <p className="font-display tabular-nums text-2xl sm:text-[34px] font-extrabold text-[#0B1D3B] tracking-tight leading-none">
+                    {card.count}
+                  </p>
+                  <h2 className="font-display text-[13px] sm:text-base font-extrabold text-[#0B1D3B] mt-1.5 sm:mt-2 leading-snug">
+                    {card.title}
+                  </h2>
+                  <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 line-clamp-1">
+                    {card.subtitle}
+                  </p>
+                </div>
+
+                <div className="relative z-10 mt-2.5 sm:mt-4">
+                  <span
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold max-w-full transition-transform duration-300 ${
+                      card.badgeBg
+                    } ${isActive ? 'translate-x-0.5' : ''}`}
+                  >
+                    {card.badgeIcon}
+                    <span className="truncate">{card.badgeLabel}</span>
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </div>
 
         {/* Bottom 3 Analytical Cards */}

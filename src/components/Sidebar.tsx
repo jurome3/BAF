@@ -439,7 +439,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <img
                 src={DGA_EMBLEM_URL}
-                alt="BAF"
+                alt="Brasão da República da Guiné-Bissau"
                 referrerPolicy="no-referrer"
                 draggable={false}
                 className="w-full h-full object-contain rounded-xl"
@@ -480,7 +480,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 height: `${indicatorHeight}px`,
                 transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms ease',
               }}
-              className="pointer-events-none absolute top-0 left-2.5 right-0 rounded-l-[24px] bg-[#F4F6FA] z-0"
+              className="pointer-events-none absolute top-0 left-2.5 right-0 rounded-l-[24px] bg-[#F8F4EA] z-0"
             >
               {/* Top-right inverted concave curve (18x18px) */}
               <svg
@@ -489,7 +489,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 viewBox="0 0 18 18"
                 className="absolute -top-[18px] right-0 block"
               >
-                <path d="M18 0 L18 18 L0 18 A18 18 0 0 0 18 0 Z" fill="#F4F6FA" />
+                <path d="M18 0 L18 18 L0 18 A18 18 0 0 0 18 0 Z" fill="#F8F4EA" />
               </svg>
 
               {/* Bottom-right inverted concave curve (18x18px) */}
@@ -499,7 +499,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 viewBox="0 0 18 18"
                 className="absolute -bottom-[18px] right-0 block"
               >
-                <path d="M0 0 L18 0 L18 18 A18 18 0 0 0 0 0 Z" fill="#F4F6FA" />
+                <path d="M0 0 L18 0 L18 18 A18 18 0 0 0 0 0 Z" fill="#F8F4EA" />
               </svg>
             </div>
           )}

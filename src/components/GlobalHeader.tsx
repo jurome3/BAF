@@ -147,23 +147,20 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
         </h1>
       </div>
 
-      {/* Center: Clickable Emblem + Official Brand Title -> Dashboard */}
+      {/* Center: Clickable Emblem -> Dashboard */}
       <button
         type="button"
         onClick={() => onNavigate('dashboard')}
         title="Ir para o Painel Central"
         aria-label="Ir para o Painel Central"
-        className="hidden md:flex items-center gap-2.5 shrink-0 px-2.5 py-1.5 rounded-xl hover:bg-slate-100/80 transition cursor-pointer"
+        className="hidden md:flex items-center justify-center shrink-0 p-1.5 rounded-xl hover:bg-slate-100/80 transition cursor-pointer"
       >
         <img
           src={DGA_EMBLEM_URL}
-          alt="Brasão Brigada de Acção Fiscal"
+          alt="Brasão da República da Guiné-Bissau"
           referrerPolicy="no-referrer"
           className="w-8 h-8 rounded-lg object-contain border border-slate-200/80 bg-white p-0.5"
         />
-        <span className="font-display text-sm font-extrabold tracking-tight text-[#0F2A56] whitespace-nowrap">
-          BAF GUINÉ-BISSAU
-        </span>
       </button>
 
       {/* Right: + (New Agent), User Avatar Menu, and Notifications Bell */}

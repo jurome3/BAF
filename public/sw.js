@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'baf-cartoes-v1.1.0';
+const CACHE_VERSION = 'baf-cartoes-v1.2.1';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -7,14 +7,19 @@ const APP_SHELL_URLS = [
   '/index.html',
   '/manifest.json',
   '/icon.svg',
+  '/favicon-16x16.png',
+  '/favicon-32x32.png',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
+  '/pwa-maskable-192x192.png',
+  '/pwa-maskable-512x512.png',
   '/apple-touch-icon.png',
   '/assets/card-bg-waves.webp',
   '/assets/card-bg-rosette.webp',
   '/assets/brigada-seal-base.webp',
   '/assets/commander-stamp.webp',
   '/assets/gb-coat-of-arms.webp',
+  '/assets/gb-coat-of-arms-clean.png',
   '/assets/portraits/director.webp',
   '/assets/portraits/inspector.webp',
   '/assets/portraits/officer.webp',

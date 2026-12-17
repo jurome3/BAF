@@ -17,9 +17,15 @@
 }
 
 @layer base {
+  html,
+  body {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   html {
     font-family: var(--font-sans);
-    background-color: #F4F6FA;
+    background-color: #F8F4EA;
     color: #0F172A;
     scroll-behavior: smooth;
   }
@@ -27,6 +33,15 @@
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
   }
+}
+
+/* Unified institutional warm parchment grid background */
+.baf-canvas-bg {
+  background-color: #F8F4EA;
+  background-image:
+    linear-gradient(to right, rgba(214, 202, 178, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(214, 202, 178, 0.16) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 /* Hide scrollbars cleanly inside sliding sidebar */
@@ -38,39 +53,109 @@
   scrollbar-width: none;
 }
 
-/* 3D Card Flip utilities */
+/* 3D Card Flip utilities (cross-browser + iOS Safari WebKit fixes) */
 .perspective-1200 {
+  -webkit-perspective: 1200px;
   perspective: 1200px;
 }
 .preserve-3d {
+  -webkit-transform-style: preserve-3d;
   transform-style: preserve-3d;
 }
 .backface-hidden {
-  backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.rotate-y-0 {
+  -webkit-transform: rotateY(0deg);
+  transform: rotateY(0deg);
 }
 .rotate-y-180 {
+  -webkit-transform: rotateY(180deg);
   transform: rotateY(180deg);
 }
+.flip-face-front {
+  -webkit-transform: rotateY(0deg) translateZ(1px);
+  transform: rotateY(0deg) translateZ(1px);
+}
+.flip-face-back {
+  -webkit-transform: rotateY(180deg) translateZ(1px);
+  transform: rotateY(180deg) translateZ(1px);
+}
 
-/* Print optimization for Batch Card Printing */
+/* Print optimization for CR-80 PVC Card Printing (85.6mm x 53.98mm) */
+@page {
+  size: 85.6mm 53.98mm;
+  margin: 0;
+}
+
 @media print {
+  html,
   body {
+    width: 85.6mm;
+    height: auto;
+    margin: 0 !important;
+    padding: 0 !important;
     background: #FFFFFF !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
   .no-print {
     display: none !important;
   }
+
   .print-only {
     display: block !important;
   }
+
   .print-card-break {
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
   .pvc-print-card {
-    width: 90mm !important;
-    height: 50mm !important;
+    width: 85.6mm !important;
+    height: 53.98mm !important;
     max-width: none !important;
+  }
+
+  /* Preserve real 85.6mm x 53.98mm physical CR-80 dimensions when fitContainer is active */
+  .cr80-fit-wrapper {
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+
+  .cr80-fit-stage {
+    transform: none !important;
+    width: auto !important;
+    height: auto !important;
+  }
+
+  .cr80-card-face {
+    width: 85.6mm !important;
+    height: 53.98mm !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .cr80-page-break {
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  .print-container {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
   }
 }

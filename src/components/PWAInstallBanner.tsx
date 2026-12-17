@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Download, X, WifiOff } from 'lucide-react';
+import { X, WifiOff } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { DGA_EMBLEM_URL } from '../data/seedAgents';
 
 export const PWAInstallBanner: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -21,8 +22,12 @@ export const PWAInstallBanner: React.FC = () => {
       {/* Install Prompt Banner (only when browser fires beforeinstallprompt or on iOS non-standalone) */}
       {!isInstalled && !dismissed && (isInstallable || isIOS) && (
         <div className="no-print fixed bottom-20 lg:bottom-5 right-4 z-50 max-w-xs bg-white border border-slate-200 rounded-2xl shadow-xl p-3.5 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#0F2A56] text-white flex items-center justify-center shrink-0">
-            <Download className="w-4 h-4" />
+          <div className="w-10 h-10 rounded-xl bg-white border border-[#E2D4B3] p-1 flex items-center justify-center shrink-0 overflow-hidden">
+            <img
+              src={DGA_EMBLEM_URL}
+              alt="Brasão da República da Guiné-Bissau"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-slate-900">Instalar BAF Cartões</p>

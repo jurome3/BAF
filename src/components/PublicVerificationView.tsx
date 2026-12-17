@@ -18,13 +18,13 @@ export const PublicVerificationView: React.FC<PublicVerificationViewProps> = ({
   const isValid = agent && agent.status === 'ATIVO';
 
   return (
-    <div className="min-h-screen bg-[#F4F6FA] flex flex-col items-center justify-center px-3 sm:px-6 py-6 sm:py-10">
+    <div className="min-h-screen baf-canvas-bg flex flex-col items-center justify-center px-3 sm:px-6 py-6 sm:py-10">
       <div className="w-full max-w-[680px] space-y-4">
         {/* Institutional Header Bar */}
         <div className="bg-[#0F2A56] rounded-2xl px-5 py-4 border-b-[3px] border-[#D4AF37] shadow-sm flex items-center gap-3">
           <img
             src={DGA_EMBLEM_URL}
-            alt="Brasão BAF"
+            alt="Brasão da República da Guiné-Bissau"
             referrerPolicy="no-referrer"
             className="w-11 h-11 rounded-xl bg-white p-1 object-contain shrink-0"
           />

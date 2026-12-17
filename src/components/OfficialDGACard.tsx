@@ -215,7 +215,12 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
   if (side === 'back') {
     return (
       <div
-        style={{ containerType: 'inline-size' }}
+        style={{
+          containerType: 'inline-size',
+          WebkitTextSizeAdjust: '100%',
+          textSizeAdjust: '100%',
+          isolation: 'isolate',
+        }}
         className={`relative w-full aspect-[9/5] rounded-[1.8cqw] overflow-hidden bg-white select-none shadow-lg border border-slate-300/80 ${className}`}
       >
         {/* Layer 1: Wavy Guilloché Base (extended slightly past right margin) + Layer 2: Right Rosette Watermark */}
@@ -288,7 +293,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
 
         {/* Right Navy Bar Header Title */}
         <div className="absolute top-[5.6%] left-[34.5%] right-[3.5%] h-[16%] z-20 flex flex-col justify-center">
-          <h2 className="font-display text-[2.95cqw] font-extrabold tracking-[0.01em] text-white uppercase leading-none whitespace-nowrap">
+          <h2 className="font-display text-[2.85cqw] font-extrabold tracking-[0.01em] text-white uppercase leading-none whitespace-nowrap">
             PRERROGATIVAS E DEVERES DE SERVIÇO
           </h2>
           <p className="font-display text-[2.0cqw] font-bold tracking-[0.03em] text-[#F4CA4B] uppercase leading-none mt-[0.65cqw] whitespace-nowrap">
@@ -296,8 +301,8 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
           </p>
         </div>
 
-        {/* Back Main Content: Expanded 6 Prerogatives & Duties Justified (PVC Print Legible) */}
-        <div className="relative z-20 pt-[14.1cqw] pb-[1.9cqw] px-[2.3cqw] h-full flex flex-col justify-center text-[#050C1A]">
+        {/* Back Main Content: Expanded 6 Prerogatives & Duties Justified (Pinned Strictly Below Header & Above Tri-Color Stripe) */}
+        <div className="absolute top-[25.0%] bottom-[2.9%] left-[2.3cqw] right-[2.3cqw] z-20 flex flex-col justify-center overflow-hidden text-[#050C1A]">
           <div className="text-justify">
             <p className="text-[1.36cqw] italic font-extrabold text-[#020617] leading-[1.2] mb-[0.42cqw] text-justify">
               O Agente portador deste bilhete de identidade goza das seguintes prerrogativas:
@@ -364,7 +369,12 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
   // ================= EXACT 9:5 (90x50mm PVC) FRONT FACE WITH COMPACT PORTRAIT =================
   return (
     <div
-      style={{ containerType: 'inline-size' }}
+      style={{
+        containerType: 'inline-size',
+        WebkitTextSizeAdjust: '100%',
+        textSizeAdjust: '100%',
+        isolation: 'isolate',
+      }}
       className={`relative w-full aspect-[9/5] rounded-[1.8cqw] overflow-hidden bg-white select-none shadow-lg border border-slate-300/80 ${className}`}
     >
       {/* 1. SEPARATE GUILLOCHÉ SECURITY LAYERS (WAVES EXTENDED EDGE-TO-EDGE + ROSETTE) */}
