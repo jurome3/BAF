@@ -18,8 +18,8 @@ export const COMMANDER_STAMP_URL = '/assets/commander-stamp.webp';
 
 export const CARD_LAYER_OPACITY = {
   waves: 1,
-  rosette: 0.65,
-  photoSeal: 0.68,
+  rosette: 0.55,
+  photoSeal: 0.72,
 };
 
 const GoldCrestSVG: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -544,8 +544,8 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
 
           {/* Transparent Holographic Brigada de Acção Fiscal Seal */}
           <div
-            style={{ opacity: CARD_LAYER_OPACITY.photoSeal }}
-            className="pointer-events-none absolute -bottom-[11%] -left-[24%] w-[124%] aspect-[286/289] brightness-110 contrast-105 z-10"
+            style={{ opacity: CARD_LAYER_OPACITY.photoSeal, bottom: '-20%', left: 'calc(-24% - 2.06cqw)' }}
+            className="pointer-events-none absolute w-[124%] aspect-[286/289] brightness-110 contrast-105 z-10"
             aria-hidden="true"
           >
             <img
@@ -602,7 +602,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
         </div>
 
         {/* Agent Code Text Below Portrait (Text only, no image) */}
-        <div className="mt-[0.8cqw] text-center leading-none">
+        <div className="relative z-20 mt-[0.8cqw] text-center leading-none">
           <p className="text-[1.15cqw] font-bold text-black tracking-[0.01em]">
             Código/Code
           </p>

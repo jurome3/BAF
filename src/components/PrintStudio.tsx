@@ -340,7 +340,7 @@ export const PrintStudio: React.FC<PrintStudioProps> = ({
     setExportingPdf(true);
     setStatusMessage(null);
     try {
-      await exportMembersToCR80PDF(members, printSide, copies);
+      await exportMembersToCR80PDF(members, printSide, copies, config);
       setStatusMessage({
         type: 'success',
         text: `PDF CR-80 (85.6×53.98mm) descarregado com ${members.length * copies} cartão(ões). Abra o PDF e imprima na impressora USB.`,

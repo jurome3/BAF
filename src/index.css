@@ -92,8 +92,9 @@
 @media print {
   html,
   body {
-    width: 85.6mm;
-    height: auto;
+    width: 85.6mm !important;
+    max-width: 85.6mm !important;
+    height: auto !important;
     min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -174,11 +175,18 @@
     border-radius: 0 !important;
     box-shadow: none !important;
     border: none !important;
+    isolation: auto !important;
+    filter: none !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     -webkit-font-smoothing: auto !important;
+  }
+
+  .cr80-card-face * {
+    filter: none !important;
+    isolation: auto !important;
   }
 
   .cr80-card-face .cr80-k-black {

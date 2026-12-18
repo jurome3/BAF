@@ -131,7 +131,8 @@ export const PrintView: React.FC<PrintViewProps> = ({
       await exportMembersToCR80PDF(
         parsedRoute.matchedAgents.map(agentToCardMember),
         side,
-        parsedRoute.copies
+        parsedRoute.copies,
+        config
       );
       setNotice({
         type: 'success',

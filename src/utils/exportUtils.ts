@@ -1,5 +1,11 @@
 import { Agent, DEPARTMENT_DIVISIONS, DEPARTMENT_LABELS } from '../types/dga';
-import { CR80_HEIGHT_MM, CR80_WIDTH_MM, CardMember, CardPrintSide } from '../types/cardStudio';
+import {
+  CR80_HEIGHT_MM,
+  CR80_WIDTH_MM,
+  CardMember,
+  CardPrintSide,
+  CardStudioConfig,
+} from '../types/cardStudio';
 import {
   formatDisplayDate,
   formatValidityDate,
@@ -8,7 +14,8 @@ import {
   getAgentCode,
   getAgentPatente,
 } from './offlineStore';
-import { removePortraitBackgroundToPng } from './transparentPortrait';
+import { createDefaultCardStudioConfig, normalizeInkColor } from './cardStudioStore';
+import { removePortraitBackgroundToPng, trimSignatureToInkBox } from './transparentPortrait';
 
 import {
   CARD_BG_ROSETTE_URL,
@@ -879,8 +886,8 @@ export async function renderOfficialCardToCanvas(
   if (sealImg) {
     const sealW = Math.round(pw * 1.24);
     const sealH = Math.round((sealW * 289) / 286);
-    const sx = px - Math.round(pw * 0.24);
-    const sy = py + ph + Math.round(ph * 0.11) - sealH;
+    const sx = px - Math.round(pw * (0.24 + 6.6667 / 59.7));
+    const sy = py + ph + Math.round(ph * 0.20) - sealH;
     ctx.save();
     ctx.globalAlpha = CARD_LAYER_OPACITY.photoSeal;
     ctx.filter = 'brightness(110%) contrast(105%)';
@@ -1366,42 +1373,985 @@ export async function exportBlankCardTemplateJPG(): Promise<{
   };
 }
 
-function cardMemberToAgent(member: CardMember): Agent {
-  const now = new Date().toISOString();
-  return {
-    id: member.id,
-    cardNumber: member.idNumber,
-    fullName: member.fullName,
-    department: 'DIRECAO_GERAL',
-    rankCategory: 'Quadros Superiores',
-    rankTitle: member.rankTitle || member.category,
-    patente: member.category,
-    agentCode: member.agentCode,
-    biNumber: member.biNumber,
-    biIssueDate: member.biIssueDate,
-    operationalRole: member.rankTitle || member.departmentLabel || '',
-    postLocation: member.departmentLabel || 'Comando Geral BAF',
-    bloodType: (member.bloodType as Agent['bloodType']) || 'O+',
-    issueDate: member.issueDate,
-    validUntil: member.validUntil,
-    photoUrl: member.photoUrl,
-    signatureUrl: member.holderSignatureUrl,
-    status: member.status || 'ATIVO',
-    nfcTagId: member.idNumber,
-    accessLevel: 'Nível 1',
-    missionHistory: [],
-    documents: [],
-    createdAt: now,
-    updatedAt: now,
+const PX_TO_MM = 25.4 / 96;
+const PX_TO_PT = 0.75;
+
+function hexToRgbTuple(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16),
+      parseInt(clean[1] + clean[1], 16),
+      parseInt(clean[2] + clean[2], 16),
+    ];
+  }
+  if (clean.length === 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+  return [0, 0, 0];
+}
+
+function pdfFillPolygon(
+  doc: import('jspdf').jsPDF,
+  points: [number, number][],
+  hexColor: string
+) {
+  if (points.length < 3) return;
+  const [r, g, b] = hexToRgbTuple(hexColor);
+  doc.setFillColor(r, g, b);
+  const ops = [
+    { op: 'm' as const, c: [points[0][0], points[0][1]] },
+    ...points.slice(1).map(([x, y]) => ({ op: 'l' as const, c: [x, y] })),
+    { op: 'h' as const, c: [] },
+  ];
+  doc.path(ops, 'F');
+}
+
+function drawPdfBottomTriColorStripe(doc: import('jspdf').jsPDF) {
+  const h = CR80_HEIGHT_MM * 0.0245;
+  const y0 = CR80_HEIGHT_MM - h;
+  const y1 = CR80_HEIGHT_MM;
+  const sx = (vx: number) => (vx / 1170) * CR80_WIDTH_MM;
+
+  pdfFillPolygon(
+    doc,
+    [
+      [0, y0],
+      [sx(382), y0],
+      [sx(370), y1],
+      [0, y1],
+    ],
+    '#E10E1B'
+  );
+  pdfFillPolygon(
+    doc,
+    [
+      [sx(382), y0],
+      [sx(784), y0],
+      [sx(772), y1],
+      [sx(370), y1],
+    ],
+    '#FCD116'
+  );
+  pdfFillPolygon(
+    doc,
+    [
+      [sx(784), y0],
+      [CR80_WIDTH_MM, y0],
+      [CR80_WIDTH_MM, y1],
+      [sx(772), y1],
+    ],
+    '#009E49'
+  );
+}
+
+async function buildCR80BackgroundDataUrl(
+  bgUrl: string,
+  rosetteUrl: string,
+  showOfficialOverlay: boolean
+): Promise<string> {
+  const W = 2022;
+  const H = 1275;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+
+  const [bgImg, rosetteImg] = await Promise.all([
+    bgUrl ? loadImg(bgUrl) : Promise.resolve(null),
+    showOfficialOverlay ? loadImg(rosetteUrl) : Promise.resolve(null),
+  ]);
+
+  if (bgImg) {
+    ctx.save();
+    ctx.globalAlpha = CARD_LAYER_OPACITY.waves;
+    ctx.drawImage(bgImg, 0, 0, W, H);
+    ctx.restore();
+  }
+  if (rosetteImg) {
+    ctx.save();
+    ctx.globalAlpha = CARD_LAYER_OPACITY.rosette;
+    drawCoverImage(ctx, rosetteImg, 0, 0, W, H, 'center');
+    ctx.restore();
+  }
+  if (showOfficialOverlay) {
+    ctx.save();
+    ctx.fillStyle = '#C7B48B';
+    ctx.font = `900 ${Math.round(13.7 * (W / (CR80_WIDTH_MM / PX_TO_MM)))}px "Plus Jakarta Sans", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BAF', W * 0.498, H * 0.542);
+    ctx.restore();
+  }
+  return canvas.toDataURL('image/png');
+}
+
+async function buildCR80PortraitSealDataUrl(
+  photoImg: HTMLImageElement | null,
+  sealImg: HTMLImageElement | null,
+  showOfficialOverlay: boolean,
+  isDeceased: boolean
+): Promise<{
+  portraitUrl: string | null;
+  sealUrl: string | null;
+  miniPortraitUrl: string | null;
+}> {
+  let portraitUrl: string | null = null;
+  let sealUrl: string | null = null;
+  let miniPortraitUrl: string | null = null;
+
+  if (photoImg) {
+    const pw = 540;
+    const ph = 648;
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = pw;
+    pCanvas.height = ph;
+    const pCtx = pCanvas.getContext('2d')!;
+    drawCurvedBottomFramePath(pCtx, 0, 0, pw, ph, 27, 0.045);
+    pCtx.clip();
+    if (isDeceased) {
+      pCtx.filter = 'grayscale(100%) contrast(110%)';
+    }
+    drawCoverImage(pCtx, photoImg, 0, 0, pw, ph, 'top', 1.26, 0.1);
+    portraitUrl = pCanvas.toDataURL('image/png');
+
+    const mw = 192;
+    const mCanvas = document.createElement('canvas');
+    mCanvas.width = mw;
+    mCanvas.height = mw;
+    const mCtx = mCanvas.getContext('2d')!;
+    mCtx.beginPath();
+    mCtx.arc(mw / 2, mw / 2, mw / 2, 0, Math.PI * 2);
+    mCtx.closePath();
+    mCtx.clip();
+    mCtx.globalAlpha = 0.65;
+    if (isDeceased) {
+      mCtx.filter = 'grayscale(100%) contrast(110%)';
+    }
+    drawCoverImage(mCtx, photoImg, 0, 0, mw, mw, 'top', 1.24, 0.1);
+    miniPortraitUrl = mCanvas.toDataURL('image/png');
+  }
+
+  if (showOfficialOverlay && sealImg) {
+    const sw = 680;
+    const sh = Math.round((sw * 289) / 286);
+    const sCanvas = document.createElement('canvas');
+    sCanvas.width = sw;
+    sCanvas.height = sh;
+    const sCtx = sCanvas.getContext('2d')!;
+    sCtx.globalAlpha = CARD_LAYER_OPACITY.photoSeal;
+    sCtx.drawImage(sealImg, 0, 0, sw, sh);
+    drawSealCurvedTopText(
+      sCtx,
+      'BRIGADA DE ACÇÃO FISCAL',
+      sw * (142.5 / 286),
+      sh * (140 / 289),
+      sw * (79.0 / 286),
+      sw * (12.2 / 286),
+      sw * (1.25 / 286)
+    );
+    const bafCx = sw * (142.5 / 286);
+    const bafCy = sh * (146 / 289);
+    const bafFontPx = sw * (36 / 286);
+    const bafGrad = sCtx.createLinearGradient(bafCx - sw * 0.16, bafCy, bafCx + sw * 0.16, bafCy);
+    bafGrad.addColorStop(0, '#A94F48');
+    bafGrad.addColorStop(0.5, '#B0843C');
+    bafGrad.addColorStop(1, '#467C65');
+    sCtx.font = `900 ${bafFontPx}px "Plus Jakarta Sans", sans-serif`;
+    sCtx.textAlign = 'center';
+    sCtx.textBaseline = 'middle';
+    sCtx.globalAlpha = CARD_LAYER_OPACITY.photoSeal * 0.72;
+    sCtx.strokeStyle = '#3C2D22';
+    sCtx.lineWidth = sw * (0.85 / 286);
+    sCtx.strokeText('BAF', bafCx, bafCy);
+    sCtx.globalAlpha = CARD_LAYER_OPACITY.photoSeal * 0.82;
+    sCtx.fillStyle = bafGrad;
+    sCtx.fillText('BAF', bafCx, bafCy);
+    sealUrl = sCanvas.toDataURL('image/png');
+  }
+
+  return { portraitUrl, sealUrl, miniPortraitUrl };
+}
+
+function renderSignatureTextToPng(
+  text: string,
+  fontPx: number,
+  boxWpx: number,
+  boxHpx: number,
+  align: 'center' | 'left' = 'center'
+): string {
+  const scale = 6;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(40, Math.round(boxWpx * scale));
+  canvas.height = Math.max(20, Math.round(boxHpx * scale));
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#000000';
+  ctx.font = `700 ${fontPx}px "Dancing Script", cursive`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'bottom';
+  const tx = align === 'center' ? boxWpx / 2 : 0;
+  ctx.fillText(text, tx, boxHpx - 1, boxWpx - 2);
+  return canvas.toDataURL('image/png');
+}
+
+function drawFittedVectorText(
+  doc: import('jspdf').jsPDF,
+  text: string,
+  xMm: number,
+  yMm: number,
+  maxWidthMm: number,
+  baseFontPt: number,
+  align: 'left' | 'center' | 'right' = 'left'
+) {
+  let pt = baseFontPt;
+  doc.setFontSize(pt);
+  let w = doc.getTextWidth(text);
+  while (w > maxWidthMm && pt > 3.2) {
+    pt = +(pt - 0.15).toFixed(2);
+    doc.setFontSize(pt);
+    w = doc.getTextWidth(text);
+  }
+  doc.text(text, xMm, yMm, { align, baseline: 'alphabetic' });
+}
+
+function drawPdfBackClauses(
+  doc: import('jspdf').jsPDF,
+  ox: number,
+  oy: number
+) {
+  const leftMm = ox + 7 * PX_TO_MM;
+  const maxWMm = CR80_WIDTH_MM - 14 * PX_TO_MM;
+  const topMm = oy + CR80_HEIGHT_MM * 0.252;
+  const bottomMm = oy + CR80_HEIGHT_MM * 0.968;
+  const maxHMm = bottomMm - topMm;
+
+  const clauses: [string, string][] = [
+    [
+      '1º',
+      ' - É dispensado de licença de uso e porte de arma e não é responsável pelas consequências que resultem de uso legítimo que fizer dela, em protecção dos interesses da fazenda nacional ou em defesa própria no exercício das suas funções.',
+    ],
+    [
+      '2º',
+      ' - Pode prender em flagrante delito, tanto os indivíduos que o ultragem no exercício das suas funções como os delinquentes que devem legalmente ser capturados por tactos puníveis pelas leis fiscais, conduzindo-os imediatamente à presença da respectiva autoridade aduaneira ou fiscal.',
+    ],
+    [
+      '3º',
+      ' - Pode proceder a varejos, buscas ou apreensões em qualquer meio de transporte ou em estabelecimento, armazém ou loja, casa de habitações ou recinto fechado, por bem fundada suspeita de infracção fiscal, ou para pressão dos infractores, para impedir que este ou seus cúmplices façam desaparecer os vestígios de infracção.',
+    ],
+    [
+      '4º',
+      ' - Tem o direito de interrogar as pessoas que dentro se tornem suspeitas de qualquer infracção fiscal, e de sujeitar a exame as pessoas e as mercadorias ou meios de transporte que as acompanhem.',
+    ],
+    [
+      '5º',
+      ' - Pode quando encontrar alguma pessoa em flagrante delito de qualquer infracção fiscal, proceder à sua imediata detenção e apreensão de todas as armas ou instrumentos que tenham servido à prática de infracção e todas as mercadorias e respectivos meios de transporte. Pode também deter as pessoas que se lhe tornem fundamentalmente suspeitas de qualquer infracção fiscal. Deve ainda deter e apreender as mercadorias que encontre em quaisquer buscas, varejos ou infracção ou dentro das zonas fiscais, de tudo lavrará o competente auto de notícia.',
+    ],
+    [
+      '6º',
+      ' - Para efeito da obrigação geral da fiscalização e para cumprimentos de deveres e exercício de direito os agentes da Guarda-Fiscal, consideram-se como estando permanentemente no exercício das suas funções e terão franca entrada em qualquer recinto fechado de qualquer natureza ou com excesso efectivo por dinheiro.',
+    ],
+  ];
+
+  const introText =
+    'O Agente portador deste bilhete de identidade goza das seguintes prerrogativas:';
+  const closingText =
+    'As diversas autoridades civis ou militares prestarão todos os esclarecimentos e auxílio que por ele for requisitado a bem do serviço público e para perfeito desempenho das suas funções.';
+
+  const layoutAtScale = (scale: number, dryRun: boolean, startY: number): number => {
+    const bodyPt = +(3.75 * scale).toFixed(2);
+    const introPt = +(3.65 * scale).toFixed(2);
+    const lhMm = +(4.9 * PX_TO_MM * 1.15 * scale).toFixed(3);
+    const paraGapMm = +(1.1 * PX_TO_MM * scale).toFixed(3);
+    let y = startY;
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('helvetica', 'bolditalic');
+    doc.setFontSize(introPt);
+    const introLines = doc.splitTextToSize(introText, maxWMm) as string[];
+    for (const line of introLines) {
+      if (!dryRun) doc.text(line, leftMm, y);
+      y += lhMm;
+    }
+    y += paraGapMm * 0.6;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(bodyPt);
+    for (const [num, body] of clauses) {
+      const full = `${num}${body}`;
+      const wrapped = doc.splitTextToSize(full, maxWMm) as string[];
+      for (let li = 0; li < wrapped.length; li++) {
+        const line = wrapped[li];
+        const isLast = li === wrapped.length - 1;
+        if (!dryRun) {
+          if (!isLast && line.includes(' ')) {
+            const words = line.split(' ');
+            const spaceW = doc.getTextWidth(' ');
+            const wordsW = words.reduce((acc, w) => acc + doc.getTextWidth(w), 0);
+            const extraGap =
+              words.length > 1 ? Math.max(spaceW, (maxWMm - wordsW) / (words.length - 1)) : spaceW;
+            let cx = leftMm;
+            for (const w of words) {
+              doc.text(w, cx, y);
+              cx += doc.getTextWidth(w) + extraGap;
+            }
+          } else {
+            doc.text(line, leftMm, y);
+          }
+        }
+        y += lhMm;
+      }
+      y += paraGapMm;
+    }
+
+    doc.setFont('helvetica', 'bolditalic');
+    doc.setFontSize(introPt);
+    const closeLines = doc.splitTextToSize(closingText, maxWMm) as string[];
+    for (let li = 0; li < closeLines.length; li++) {
+      const line = closeLines[li];
+      const isLast = li === closeLines.length - 1;
+      if (!dryRun) {
+        if (!isLast && line.includes(' ')) {
+          const words = line.split(' ');
+          const spaceW = doc.getTextWidth(' ');
+          const wordsW = words.reduce((acc, w) => acc + doc.getTextWidth(w), 0);
+          const extraGap =
+            words.length > 1 ? Math.max(spaceW, (maxWMm - wordsW) / (words.length - 1)) : spaceW;
+          let cx = leftMm;
+          for (const w of words) {
+            doc.text(w, cx, y);
+            cx += doc.getTextWidth(w) + extraGap;
+          }
+        } else {
+          doc.text(line, leftMm, y);
+        }
+      }
+      y += lhMm;
+    }
+
+    return y - startY;
   };
+
+  let scale = 1.0;
+  let measuredH = layoutAtScale(scale, true, 0);
+  while (measuredH > maxHMm && scale > 0.72) {
+    scale = +(scale - 0.03).toFixed(2);
+    measuredH = layoutAtScale(scale, true, 0);
+  }
+  const firstBaselineY = topMm + Math.max(0, (maxHMm - measuredH) / 2) + 4.9 * PX_TO_MM * scale * 0.85;
+  layoutAtScale(scale, false, firstBaselineY);
+}
+
+async function renderCR80VectorPdfPage(
+  doc: import('jspdf').jsPDF,
+  member: CardMember,
+  side: 'front' | 'back',
+  config: CardStudioConfig
+) {
+  if (document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const ox = config.offsetXmm || 0;
+  const oy = config.offsetYmm || 0;
+  const mmX = (px: number) => ox + px * PX_TO_MM;
+  const mmY = (px: number) => oy + px * PX_TO_MM;
+  const mmSize = (px: number) => px * PX_TO_MM;
+  const el = config.elements;
+  const isDeceased = member.status === 'FALECIDO';
+
+  const bgUrl = side === 'front' ? config.frontBg : config.backBg;
+  const bgDataUrl = await buildCR80BackgroundDataUrl(
+    bgUrl,
+    CARD_BG_ROSETTE_URL,
+    config.showOfficialOverlay
+  );
+  doc.addImage(bgDataUrl, 'PNG', 0, 0, CR80_WIDTH_MM, CR80_HEIGHT_MM);
+
+  const crestImg = config.showLogo && config.logoUrl ? await loadImg(config.logoUrl) : null;
+
+  if (side === 'back') {
+    const hdrH = CR80_HEIGHT_MM * 0.246;
+    const sx = (vx: number) => (vx / 1170) * CR80_WIDTH_MM;
+    const sy = (vy: number) => (vy / 172) * hdrH;
+
+    doc.setFillColor(216, 17, 31);
+    doc.rect(sx(396), sy(26), sx(774), sy(8), 'F');
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(396), sy(34)],
+        [CR80_WIDTH_MM, sy(34)],
+        [CR80_WIDTH_MM, sy(156)],
+        [sx(320), sy(156)],
+      ],
+      '#0B2246'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(315), sy(156)],
+        [CR80_WIDTH_MM, sy(156)],
+        [CR80_WIDTH_MM, sy(164)],
+        [sx(310), sy(164)],
+      ],
+      '#008E3B'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(310), sy(164)],
+        [CR80_WIDTH_MM, sy(164)],
+        [CR80_WIDTH_MM, sy(172)],
+        [sx(305), sy(172)],
+      ],
+      '#FCD116'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(392), 0],
+        [sx(440), sy(26)],
+        [sx(376), sy(26)],
+      ],
+      '#9E0B16'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(412), 0],
+        [sx(431), 0],
+        [sx(323), sy(172)],
+        [sx(304), sy(172)],
+      ],
+      '#FCD116'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(392), 0],
+        [sx(412), 0],
+        [sx(304), sy(172)],
+        [sx(285), sy(172)],
+      ],
+      '#008E3B'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [0, 0],
+        [sx(392), 0],
+        [sx(285), sy(172)],
+        [0, sy(172)],
+      ],
+      '#D8111F'
+    );
+
+    if (crestImg) {
+      const cw = mmSize(24.4);
+      const ch = mmSize(19.5);
+      const boxCx = ox + (CR80_WIDTH_MM * 0.276) / 2;
+      doc.addImage(crestImg, 'PNG', boxCx - cw / 2, oy + 1.15, cw, ch);
+    }
+
+    const trapCx = ox + (CR80_WIDTH_MM * 0.276) / 2;
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(4.8 * PX_TO_PT);
+    doc.text('REPÚBLICA DA GUINÉ-BISSAU', trapCx, oy + 8.3, { align: 'center' });
+    doc.setFontSize(4.45 * PX_TO_PT);
+    doc.text('MINISTÉRIO DAS FINANÇAS', trapCx, oy + 9.9, { align: 'center' });
+
+    const rightTitleX = ox + CR80_WIDTH_MM * 0.345;
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    drawFittedVectorText(
+      doc,
+      config.backTitle.toUpperCase(),
+      rightTitleX,
+      oy + 6.9,
+      CR80_WIDTH_MM * 0.61,
+      9.1 * PX_TO_PT,
+      'left'
+    );
+    doc.setTextColor(244, 202, 75);
+    drawFittedVectorText(
+      doc,
+      config.backSubtitle.toUpperCase(),
+      rightTitleX,
+      oy + 9.5,
+      CR80_WIDTH_MM * 0.61,
+      6.4 * PX_TO_PT,
+      'left'
+    );
+
+    drawPdfBackClauses(doc, ox, oy);
+    if (config.showTriColorStripe) {
+      drawPdfBottomTriColorStripe(doc);
+    }
+    return;
+  }
+
+  // ==================== FRONT CR-80 VECTOR + 600 DPI ====================
+  if (config.showOfficialOverlay) {
+    const hdrH = CR80_HEIGHT_MM * 0.249;
+    const sx = (vx: number) => (vx / 1170) * CR80_WIDTH_MM;
+    const sy = (vy: number) => (vy / 162) * hdrH;
+
+    doc.setFillColor(6, 27, 68);
+    doc.rect(sx(315), sy(28), sx(855), sy(65), 'F');
+    doc.setFillColor(216, 17, 31);
+    doc.rect(sx(300), sy(93), sx(685), sy(7), 'F');
+    doc.setFillColor(252, 209, 22);
+    doc.rect(sx(985), sy(93), sx(185), sy(7), 'F');
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(288), sy(100)],
+        [sx(983), sy(100)],
+        [sx(952), sy(148)],
+        [sx(265), sy(148)],
+      ],
+      '#132C4B'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(983), sy(100)],
+        [CR80_WIDTH_MM, sy(100)],
+        [CR80_WIDTH_MM, sy(121)],
+        [sx(970), sy(121)],
+      ],
+      '#008E3B'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(392), 0],
+        [sx(416), sy(28)],
+        [sx(374), sy(28)],
+      ],
+      '#005E28'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [sx(362), 0],
+        [sx(395), 0],
+        [sx(296), sy(162)],
+        [sx(263), sy(162)],
+      ],
+      '#008E3B'
+    );
+    pdfFillPolygon(
+      doc,
+      [
+        [0, 0],
+        [sx(362), 0],
+        [sx(263), sy(162)],
+        [0, sy(162)],
+      ],
+      '#D8111F'
+    );
+  }
+
+  if (crestImg) {
+    doc.addImage(
+      crestImg,
+      'PNG',
+      mmX(el.logo.left),
+      mmY(el.logo.top),
+      mmSize(el.logo.width || 25.5),
+      mmSize(el.logo.height || 20.5)
+    );
+  }
+
+  if (config.showOfficialOverlay) {
+    const trapCx = mmX(1.5 + 39);
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(4.8 * PX_TO_PT);
+    doc.text('REPÚBLICA DA GUINÉ-BISSAU', trapCx, mmY(28.5 + 4.3), { align: 'center' });
+    doc.setFontSize(4.45 * PX_TO_PT);
+    doc.text('MINISTÉRIO DAS FINANÇAS', trapCx, mmY(28.5 + 6.1), { align: 'center' });
+  }
+
+  if (config.showOrgName) {
+    const [r, g, b] = hexToRgbTuple(el.orgName.color || '#FFFFFF');
+    doc.setTextColor(r, g, b);
+    doc.setFont('helvetica', 'bold');
+    const orgCx = mmX(el.orgName.left + (el.orgName.width || 217) / 2);
+    const orgCy = mmY(el.orgName.top + (el.orgName.height || 20.5) * 0.68);
+    drawFittedVectorText(
+      doc,
+      config.orgName.toUpperCase(),
+      orgCx,
+      orgCy,
+      mmSize(el.orgName.width || 217),
+      (el.orgName.fontSize || 10.7) * PX_TO_PT,
+      'center'
+    );
+  }
+
+  if (config.showOrgSubtitle) {
+    const [r, g, b] = hexToRgbTuple(el.orgSubtitle.color || '#F4CA4B');
+    doc.setTextColor(r, g, b);
+    doc.setFont('helvetica', 'bold');
+    const subCx = mmX(el.orgSubtitle.left + (el.orgSubtitle.width || 173) / 2);
+    const subCy = mmY(el.orgSubtitle.top + (el.orgSubtitle.height || 15.2) * 0.68);
+    drawFittedVectorText(
+      doc,
+      config.orgSubtitle.toUpperCase(),
+      subCx,
+      subCy,
+      mmSize(el.orgSubtitle.width || 173),
+      (el.orgSubtitle.fontSize || 6.9) * PX_TO_PT,
+      'center'
+    );
+  }
+
+  const transparentPhotoSrc = member.photoUrl
+    ? member.photoUrl.startsWith('/assets/portraits/')
+      ? member.photoUrl
+      : await removePortraitBackgroundToPng(member.photoUrl)
+    : '';
+  const trimmedSigSrc = member.holderSignatureUrl
+    ? await trimSignatureToInkBox(member.holderSignatureUrl)
+    : '';
+  const verifyUrl =
+    member.verifyUrl || `${window.location.origin}/?verify=${encodeURIComponent(member.id)}`;
+
+  const [photoImg, sealImg, stampImg, sigImg, presSigImg] = await Promise.all([
+    loadImg(transparentPhotoSrc),
+    config.showOfficialOverlay ? loadImg(CARD_SEAL_URL) : Promise.resolve(null),
+    config.showCommanderStamp ? loadImg(COMMANDER_STAMP_URL) : Promise.resolve(null),
+    trimmedSigSrc ? loadImg(trimmedSigSrc) : Promise.resolve(null),
+    config.presidentSignatureUrl ? loadImg(config.presidentSignatureUrl) : Promise.resolve(null),
+  ]);
+
+  const { portraitUrl, sealUrl, miniPortraitUrl } = await buildCR80PortraitSealDataUrl(
+    photoImg,
+    sealImg,
+    config.showOfficialOverlay,
+    isDeceased
+  );
+
+  if (config.showOfficialOverlay && miniPortraitUrl) {
+    const miniSize = mmSize(16);
+    const miniX = ox + CR80_WIDTH_MM * (1 - 0.024) - miniSize;
+    const miniY = oy + CR80_HEIGHT_MM * 0.191;
+    doc.addImage(miniPortraitUrl, 'PNG', miniX, miniY, miniSize, miniSize);
+  }
+
+  // Bilingual Title (Pure #000000 vector)
+  if (config.showOfficialOverlay) {
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.0 * PX_TO_PT);
+    doc.text('BILHETE DE IDENTIDADE PROFISSIONAL', mmX(14.3), mmY(54.5 + 7.2));
+    doc.setFontSize(5.48 * PX_TO_PT);
+    doc.text('PROFESSIONAL IDENTITY CARD', mmX(14.3), mmY(54.5 + 13.0));
+  }
+
+  // ID Number (Pure #000000 vector)
+  if (config.showIdNumber) {
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('helvetica', 'bold');
+    const rightX = mmX(el.idNumber.left + (el.idNumber.width || 118));
+    const baseLineY = mmY(el.idNumber.top + 7.2);
+    const numPt = (el.idNumber.fontSize || 7.0) * PX_TO_PT;
+    doc.setFontSize(numPt);
+    const numW = doc.getTextWidth(member.idNumber);
+    doc.text(member.idNumber, rightX - mmSize(0.8), baseLineY, { align: 'right' });
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(mmSize(0.65));
+    doc.line(rightX - numW - mmSize(1.6), baseLineY + mmSize(0.9), rightX, baseLineY + mmSize(0.9));
+    doc.setFontSize(8.0 * PX_TO_PT);
+    doc.text('Nº / NO.', rightX - numW - mmSize(4.0), baseLineY, { align: 'right' });
+  }
+
+  // Portrait + Seal + Código/Code
+  if (config.showPhoto) {
+    const pw = el.photo.width || 59.7;
+    const ph = el.photo.height || 71.6;
+    if (portraitUrl) {
+      doc.addImage(portraitUrl, 'PNG', mmX(el.photo.left), mmY(el.photo.top), mmSize(pw), mmSize(ph));
+    }
+    if (sealUrl) {
+      const sealW = pw * 1.24;
+      const sealH = (sealW * 289) / 286;
+      const sx = el.photo.left - pw * 0.24 - 6.6667;
+      const sy = el.photo.top + ph + ph * 0.20 - sealH;
+      doc.addImage(sealUrl, 'PNG', mmX(sx), mmY(sy), mmSize(sealW), mmSize(sealH));
+    }
+    if (member.agentCode) {
+      const cx = mmX(el.photo.left + pw / 2);
+      const codeTop = el.photo.top + ph + 2.4;
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(4.15 * PX_TO_PT);
+      doc.text('Código/Code', cx, mmY(codeTop + 3.6), { align: 'center' });
+      doc.setTextColor(200, 30, 43);
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(5.7 * PX_TO_PT);
+      doc.text(member.agentCode, cx, mmY(codeTop + 9.2), { align: 'center' });
+    }
+  }
+
+  // Helper for underlined vector field
+  const drawField = (
+    leftPx: number,
+    topPx: number,
+    widthPx: number,
+    label: string,
+    value: string,
+    fontPt: number
+  ) => {
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(4.3 * PX_TO_PT);
+    doc.text(label, mmX(leftPx), mmY(topPx + 3.7));
+    drawFittedVectorText(
+      doc,
+      value.toUpperCase(),
+      mmX(leftPx),
+      mmY(topPx + 9.8),
+      mmSize(widthPx),
+      fontPt,
+      'left'
+    );
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(mmSize(0.6));
+    doc.line(mmX(leftPx), mmY(topPx + 11.4), mmX(leftPx + widthPx), mmY(topPx + 11.4));
+  };
+
+  if (config.showFullName) {
+    drawField(
+      el.fullName.left,
+      el.fullName.top,
+      el.fullName.width || 230.8,
+      'NOME / NAME:',
+      member.fullName,
+      (el.fullName.fontSize || 5.2) * PX_TO_PT
+    );
+  }
+  if (config.showCategory) {
+    drawField(
+      el.category.left,
+      el.category.top,
+      el.category.width || 230.8,
+      'CATEGORIA / CATEGORY:',
+      member.category,
+      (el.category.fontSize || 5.2) * PX_TO_PT
+    );
+  }
+  if (config.showRankTitle) {
+    drawField(
+      el.rankTitle.left,
+      el.rankTitle.top,
+      el.rankTitle.width || 230.8,
+      'FUNÇÃO / FUNCTION:',
+      member.rankTitle || member.departmentLabel || '—',
+      (el.rankTitle.fontSize || 5.2) * PX_TO_PT
+    );
+  }
+
+  // Validity & Civil ID Box (pure #000000 vector)
+  if (config.showValidity) {
+    const vx = el.validity.left;
+    const vy = el.validity.top;
+    const vw = el.validity.width || 230.8;
+    const col2X = vx + (vw - 6.5) / 2 + 6.5;
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(4.25 * PX_TO_PT);
+    doc.text('DATA DE EMISSÃO / DATE OF ISSUE:', mmX(vx), mmY(vy + 3.6));
+    doc.text('VÁLIDO ATÉ / VALID UNTIL:', mmX(col2X), mmY(vy + 3.6));
+
+    doc.setFontSize((el.validity.fontSize || 5.2) * PX_TO_PT);
+    doc.text(member.issueDate, mmX(vx), mmY(vy + 9.2));
+    doc.text(member.validUntil, mmX(col2X), mmY(vy + 9.2));
+
+    const boxTop = vy + 11.4;
+    const boxH = 21.5;
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(mmSize(0.65));
+    doc.roundedRect(mmX(vx), mmY(boxTop), mmSize(vw), mmSize(boxH), mmSize(3), mmSize(3), 'S');
+
+    const padX = vx + 3.8;
+    const col2BoxX = vx + 3.8 + (vw - 7.6 - 6.5) / 2 + 6.5;
+    doc.setFontSize(4.25 * PX_TO_PT);
+    doc.text('BI Nº / ID NO.:', mmX(padX), mmY(boxTop + 5.0));
+    doc.text('EMISSÃO DO BI / DATE OF ISSUE:', mmX(col2BoxX), mmY(boxTop + 5.0));
+
+    doc.setFontSize(5.25 * PX_TO_PT);
+    doc.text(member.biNumber || '—', mmX(padX), mmY(boxTop + 10.6));
+    doc.text(member.biIssueDate || '—', mmX(col2BoxX), mmY(boxTop + 10.6));
+
+    doc.setFontSize(3.95 * PX_TO_PT);
+    doc.text('ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU', mmX(padX), mmY(boxTop + 15.6));
+    doc.setFontSize(3.55 * PX_TO_PT);
+    doc.text('CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU', mmX(padX), mmY(boxTop + 19.3));
+  }
+
+  // Holder Signature
+  if (config.showHolderSignature) {
+    const sx = el.holderSignature.left;
+    const sy = el.holderSignature.top;
+    const sw = el.holderSignature.width || 112;
+    const sh = el.holderSignature.height || 22;
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(3.7 * PX_TO_PT);
+    doc.text("ASSINATURA DO TITULAR / HOLDER'S SIGNATURE:", mmX(sx + sw / 2), mmY(sy + 3.2), {
+      align: 'center',
+    });
+
+    const sigBoxTop = sy + 4.0;
+    const sigBoxH = sh - 4.0;
+    if (sigImg) {
+      const ratio = sigImg.width / Math.max(1, sigImg.height);
+      const maxH = mmSize(sigBoxH - 1.2);
+      const maxW = mmSize(sw * 0.94);
+      let drawW = maxH * ratio;
+      let drawH = maxH;
+      if (drawW > maxW) {
+        drawW = maxW;
+        drawH = drawW / ratio;
+      }
+      doc.addImage(
+        trimmedSigSrc,
+        'PNG',
+        mmX(sx + sw / 2) - drawW / 2,
+        mmY(sy + sh - 0.5) - drawH,
+        drawW,
+        drawH
+      );
+    } else {
+      const sigPng = renderSignatureTextToPng(
+        member.fullName,
+        el.holderSignature.fontSize || 9.8,
+        sw,
+        sigBoxH,
+        'center'
+      );
+      doc.addImage(sigPng, 'PNG', mmX(sx), mmY(sigBoxTop), mmSize(sw), mmSize(sigBoxH));
+    }
+
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(mmSize(0.65));
+    doc.line(mmX(sx), mmY(sy + sh), mmX(sx + sw), mmY(sy + sh));
+  }
+
+  // Commander-General Signature
+  if (config.showPresidentSignature) {
+    const px = el.presidentSignature.left;
+    const py = el.presidentSignature.top;
+    const pw = el.presidentSignature.width || 142;
+    const ph = el.presidentSignature.height || 22;
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(3.6 * PX_TO_PT);
+    doc.text(
+      'ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:',
+      mmX(px + pw / 2),
+      mmY(py + 3.1),
+      { align: 'center' }
+    );
+
+    const sigBoxTop = py + 4.0;
+    const sigBoxH = ph - 4.0;
+    if (presSigImg && config.presidentSignatureUrl) {
+      const ratio = presSigImg.width / Math.max(1, presSigImg.height);
+      const maxH = mmSize(sigBoxH - 1.2);
+      const maxW = mmSize(pw);
+      let drawW = maxH * ratio;
+      let drawH = maxH;
+      if (drawW > maxW) {
+        drawW = maxW;
+        drawH = drawW / ratio;
+      }
+      doc.addImage(
+        config.presidentSignatureUrl,
+        'PNG',
+        mmX(px + pw / 2) - drawW / 2,
+        mmY(py + ph - 0.5) - drawH,
+        drawW,
+        drawH
+      );
+    } else {
+      const sigPng = renderSignatureTextToPng(
+        'O Comandante-Geral',
+        el.presidentSignature.fontSize || 8.3,
+        pw,
+        sigBoxH,
+        'center'
+      );
+      doc.addImage(sigPng, 'PNG', mmX(px), mmY(sigBoxTop), mmSize(pw), mmSize(sigBoxH));
+    }
+
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(mmSize(0.65));
+    doc.line(mmX(px), mmY(py + ph), mmX(px + pw), mmY(py + ph));
+  }
+
+  // Official Commander Stamp
+  if (stampImg) {
+    const stampSize = mmSize(28);
+    const stampX = ox + CR80_WIDTH_MM * (1 - 0.245) - stampSize;
+    const stampY = oy + CR80_HEIGHT_MM * (1 - 0.022) - stampSize;
+    const sCanvas = document.createElement('canvas');
+    sCanvas.width = 420;
+    sCanvas.height = 420;
+    const sCtx = sCanvas.getContext('2d')!;
+    sCtx.translate(210, 210);
+    sCtx.rotate((-6 * Math.PI) / 180);
+    sCtx.drawImage(stampImg, -210, -210, 420, 420);
+    doc.addImage(sCanvas.toDataURL('image/png'), 'PNG', stampX, stampY, stampSize, stampSize);
+  }
+
+  // Vector Pure #000000 QR Code
+  if (config.showQrCode) {
+    const QRCode = await import('qrcode');
+    const symbol = QRCode.create(verifyUrl, { errorCorrectionLevel: 'M' });
+    const count = symbol.modules.size;
+    const qrSizeMm = mmSize(el.qrCode.width || 28);
+    const qrX = mmX(el.qrCode.left);
+    const qrY = mmY(el.qrCode.top);
+    const modMm = qrSizeMm / count;
+    const [r, g, b] = hexToRgbTuple(normalizeInkColor(el.qrCode.color));
+    doc.setFillColor(r, g, b);
+    for (let row = 0; row < count; row++) {
+      for (let col = 0; col < count; col++) {
+        if (symbol.modules.get(row, col)) {
+          doc.rect(qrX + col * modMm, qrY + row * modMm, modMm + 0.015, modMm + 0.015, 'F');
+        }
+      }
+    }
+  }
+
+  if (config.showTriColorStripe) {
+    drawPdfBottomTriColorStripe(doc);
+  }
 }
 
 export async function exportMembersToCR80PDF(
   members: CardMember[],
   side: CardPrintSide = 'both',
-  copies = 1
+  copies = 1,
+  config?: CardStudioConfig
 ): Promise<void> {
   if (members.length === 0) return;
+  const resolvedConfig = config || createDefaultCardStudioConfig();
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'landscape',
@@ -1413,39 +2363,15 @@ export async function exportMembersToCR80PDF(
   const safeCopies = Math.max(1, Math.min(50, Math.round(copies)));
 
   for (const member of members) {
-    const agent = cardMemberToAgent(member);
-    const frontCanvas =
-      side === 'front' || side === 'both'
-        ? await renderOfficialCardToCanvas(agent, 'front')
-        : null;
-    const backCanvas =
-      side === 'back' || side === 'both'
-        ? await renderOfficialCardToCanvas(agent, 'back')
-        : null;
-
     for (let copy = 0; copy < safeCopies; copy++) {
-      if (frontCanvas) {
+      if (side === 'front' || side === 'both') {
         if (!isFirstPage) doc.addPage([CR80_WIDTH_MM, CR80_HEIGHT_MM], 'landscape');
-        doc.addImage(
-          frontCanvas.toDataURL('image/png'),
-          'PNG',
-          0,
-          0,
-          CR80_WIDTH_MM,
-          CR80_HEIGHT_MM
-        );
+        await renderCR80VectorPdfPage(doc, member, 'front', resolvedConfig);
         isFirstPage = false;
       }
-      if (backCanvas) {
+      if (side === 'back' || side === 'both') {
         if (!isFirstPage) doc.addPage([CR80_WIDTH_MM, CR80_HEIGHT_MM], 'landscape');
-        doc.addImage(
-          backCanvas.toDataURL('image/png'),
-          'PNG',
-          0,
-          0,
-          CR80_WIDTH_MM,
-          CR80_HEIGHT_MM
-        );
+        await renderCR80VectorPdfPage(doc, member, 'back', resolvedConfig);
         isFirstPage = false;
       }
     }
