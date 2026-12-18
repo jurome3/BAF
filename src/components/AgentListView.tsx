@@ -21,7 +21,7 @@ import {
   RankCategory,
   UserPermissions,
 } from '../types/dga';
-import { GB_CREST_URL } from './OfficialDGACard';
+import { GB_CREST_URL } from '../utils/cardAssets';
 import { getAgentPatente } from '../utils/offlineStore';
 
 interface AgentListViewProps {
@@ -71,6 +71,7 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
   }, [search, selectedDept, selectedRank, selectedBlood, fixedDepartment, sortBy]);
 
   useEffect(() => {
+    if (!filterOpen) return;
     const onOutsideClick = (e: MouseEvent) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
         setFilterOpen(false);
@@ -78,6 +79,14 @@ export const AgentListView: React.FC<AgentListViewProps> = ({
     };
     document.addEventListener('mousedown', onOutsideClick);
     return () => document.removeEventListener('mousedown', onOutsideClick);
+  }, [filterOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (touchReleaseTimerRef.current) {
+        window.clearTimeout(touchReleaseTimerRef.current);
+      }
+    };
   }, []);
 
   // Scoped base list (respects fixedDepartment when viewing a specific unit)

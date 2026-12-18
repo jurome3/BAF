@@ -26,16 +26,27 @@ import {
   updateCloudUserPermissions,
 } from './utils/supabaseApi';
 import { lazyWithRetry } from './utils/lazyWithRetry';
-import { LoginScreen } from './components/LoginScreen';
 import { Sidebar } from './components/Sidebar';
 import { GlobalHeader } from './components/GlobalHeader';
 import { MobileFooterNav } from './components/MobileFooterNav';
-import { DashboardView } from './components/DashboardView';
-import { AgentListView } from './components/AgentListView';
-import { AgentDetailView } from './components/AgentDetailView';
-import { AgentFormView } from './components/AgentFormView';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 
+const LoginScreen = lazyWithRetry(() =>
+  import('./components/LoginScreen').then((m) => ({ default: m.LoginScreen }))
+);
+const DashboardView = lazyWithRetry(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+
+const AgentListView = lazyWithRetry(() =>
+  import('./components/AgentListView').then((m) => ({ default: m.AgentListView }))
+);
+const AgentDetailView = lazyWithRetry(() =>
+  import('./components/AgentDetailView').then((m) => ({ default: m.AgentDetailView }))
+);
+const AgentFormView = lazyWithRetry(() =>
+  import('./components/AgentFormView').then((m) => ({ default: m.AgentFormView }))
+);
 const DigitalIDCardModal = lazyWithRetry(() => import('./components/DigitalIDCardModal'));
 const PrintCardsView = lazyWithRetry(() => import('./components/PrintCardsView'));
 const CustomsTerminalView = lazyWithRetry(() => import('./components/CustomsTerminalView'));
@@ -125,6 +136,7 @@ export default function App() {
   const [credentialAgent, setCredentialAgent] = useState<Agent | null>(null);
   const [terminalQuery, setTerminalQuery] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const activeView: AppView =
     pinnedView === 'agent_form' || pinnedView === 'agent_detail'
@@ -133,10 +145,22 @@ export default function App() {
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
     }, 3200);
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Detect Supabase server availability + reconcile IndexedDB full data after instant boot
   useEffect(() => {
@@ -158,9 +182,14 @@ export default function App() {
         setAgents(fromIdb);
       }
     });
+  }, []);
 
-    // Warm lightweight WebP card layers in background so opening the 3D PVC card is instant
-    const timer = window.setTimeout(() => {
+  // Warm lightweight WebP card layers only after login during browser idle time
+  useEffect(() => {
+    if (!currentUser) return;
+    let cancelled = false;
+    const warm = () => {
+      if (cancelled) return;
       [
         '/assets/card-bg-waves.webp',
         '/assets/card-bg-rosette.webp',
@@ -172,10 +201,25 @@ export default function App() {
         img.decoding = 'async';
         img.src = src;
       });
-    }, 500);
+    };
 
-    return () => window.clearTimeout(timer);
-  }, []);
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(warm, { timeout: 2000 });
+      return () => {
+        cancelled = true;
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timer = window.setTimeout(warm, 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [currentUser]);
 
   // Load public QR verification from Supabase if not present locally
   useEffect(() => {
@@ -248,6 +292,18 @@ export default function App() {
     () => agents.find((a) => a.id === selectedAgentId) || null,
     [agents, selectedAgentId]
   );
+
+  const { activeAgentsList, reserveAgentsList, honorAgentsList } = useMemo(() => {
+    const active: Agent[] = [];
+    const reserve: Agent[] = [];
+    const honor: Agent[] = [];
+    for (const a of agents) {
+      if (a.status === 'ATIVO') active.push(a);
+      else if (a.status === 'RESERVA') reserve.push(a);
+      else if (a.status === 'FALECIDO') honor.push(a);
+    }
+    return { activeAgentsList: active, reserveAgentsList: reserve, honorAgentsList: honor };
+  }, [agents]);
 
   // CRUD handlers (Optimistic UI + Supabase Cloud Sync + Offline Queue)
   const handleSaveAgent = (saved: Agent) => {
@@ -467,12 +523,14 @@ export default function App() {
   // Authentication Gate
   if (!currentUser) {
     return (
-      <LoginScreen
-        users={users}
-        supabaseConfigured={supabaseConfigured}
-        onLoginSuccess={handleLogin}
-        onSupabaseLoginSuccess={handleSupabaseLogin}
-      />
+      <Suspense fallback={<ViewLoader />}>
+        <LoginScreen
+          users={users}
+          supabaseConfigured={supabaseConfigured}
+          onLoginSuccess={handleLogin}
+          onSupabaseLoginSuccess={handleSupabaseLogin}
+        />
+      </Suspense>
     );
   }
 
@@ -480,27 +538,26 @@ export default function App() {
   if (activeView === 'agent_form') {
     return (
       <>
-        <AgentFormView
-          existingAgent={editingAgent}
-          allAgents={agents}
-          onCancel={() => {
-            if (editingAgent) {
-              setSelectedAgentId(editingAgent.id);
-              setPinnedView('agent_detail');
-            } else {
-              setPinnedView('agents');
-            }
-          }}
-          onSave={handleSaveAgent}
-        />
+        <Suspense fallback={<ViewLoader />}>
+          <AgentFormView
+            existingAgent={editingAgent}
+            allAgents={agents}
+            onCancel={() => {
+              if (editingAgent) {
+                setSelectedAgentId(editingAgent.id);
+                setPinnedView('agent_detail');
+              } else {
+                setPinnedView('agents');
+              }
+            }}
+            onSave={handleSaveAgent}
+          />
+        </Suspense>
         <PWAInstallBanner />
       </>
     );
   }
 
-  const activeAgentsList = agents.filter((a) => a.status === 'ATIVO');
-  const reserveAgentsList = agents.filter((a) => a.status === 'RESERVA');
-  const honorAgentsList = agents.filter((a) => a.status === 'FALECIDO');
   const archiveBadgeCount = reserveAgentsList.length + honorAgentsList.length;
 
   return (
@@ -572,125 +629,141 @@ export default function App() {
         } ${sidebarExpanded ? 'lg:ml-64' : 'lg:ml-[76px]'} print:ml-0 print:p-0 print:pb-0`}
       >
         {activeView === 'dashboard' && (
-          <DashboardView
-            agents={agents}
-            canAddAgents={currentUser.permissions.canAddAgents}
-            onNavigate={(view) => {
-              setPreviewView(null);
-              setPinnedView(view);
-            }}
-            onSelectAgent={handleOpenAgentDetail}
-            onAddAgent={handleStartNewAgent}
-            onToggleSidebar={() => {
-              if (window.innerWidth < 1024) {
-                setMobileMenuOpen((prev) => !prev);
-              } else {
-                setSidebarExpanded((prev) => !prev);
-              }
-            }}
-          />
+          <Suspense fallback={<ViewLoader />}>
+            <DashboardView
+              agents={agents}
+              canAddAgents={currentUser.permissions.canAddAgents}
+              onNavigate={(view) => {
+                setPreviewView(null);
+                setPinnedView(view);
+              }}
+              onSelectAgent={handleOpenAgentDetail}
+              onAddAgent={handleStartNewAgent}
+              onToggleSidebar={() => {
+                if (window.innerWidth < 1024) {
+                  setMobileMenuOpen((prev) => !prev);
+                } else {
+                  setSidebarExpanded((prev) => !prev);
+                }
+              }}
+            />
+          </Suspense>
         )}
 
         {activeView === 'agents' && (
-          <AgentListView
-            agents={activeAgentsList}
-            title="Todos Agentes"
-            subtitle="Efetivo em Serviço Ativo"
-            permissions={currentUser.permissions}
-            onSelectAgent={handleOpenAgentDetail}
-            onEditAgent={handleStartEditAgent}
-            onOpenCredential={setCredentialAgent}
-            onInspectTerminal={handleInspectTerminal}
-            onAddAgent={handleStartNewAgent}
-          />
+          <Suspense fallback={<ViewLoader />}>
+            <AgentListView
+              agents={activeAgentsList}
+              title="Todos Agentes"
+              subtitle="Efetivo em Serviço Ativo"
+              permissions={currentUser.permissions}
+              onSelectAgent={handleOpenAgentDetail}
+              onEditAgent={handleStartEditAgent}
+              onOpenCredential={setCredentialAgent}
+              onInspectTerminal={handleInspectTerminal}
+              onAddAgent={handleStartNewAgent}
+            />
+          </Suspense>
         )}
 
         {activeView === 'dept_direcao_geral' && (
-          <AgentListView
-            agents={activeAgentsList}
-            title="Comando BAF"
-            subtitle="Comando Geral e Serviços Centrais"
-            fixedDepartment="DIRECAO_GERAL"
-            permissions={currentUser.permissions}
-            onSelectAgent={handleOpenAgentDetail}
-            onEditAgent={handleStartEditAgent}
-            onOpenCredential={setCredentialAgent}
-            onInspectTerminal={handleInspectTerminal}
-            onAddAgent={handleStartNewAgent}
-          />
+          <Suspense fallback={<ViewLoader />}>
+            <AgentListView
+              agents={activeAgentsList}
+              title="Comando BAF"
+              subtitle="Comando Geral e Serviços Centrais"
+              fixedDepartment="DIRECAO_GERAL"
+              permissions={currentUser.permissions}
+              onSelectAgent={handleOpenAgentDetail}
+              onEditAgent={handleStartEditAgent}
+              onOpenCredential={setCredentialAgent}
+              onInspectTerminal={handleInspectTerminal}
+              onAddAgent={handleStartNewAgent}
+            />
+          </Suspense>
         )}
 
         {activeView === 'dept_fiscalizacao' && (
-          <AgentListView
-            agents={activeAgentsList}
-            title="Fiscalização BAF"
-            subtitle="Brigada Fiscal e Inspeção"
-            fixedDepartment="FISCALIZACAO"
-            permissions={currentUser.permissions}
-            onSelectAgent={handleOpenAgentDetail}
-            onEditAgent={handleStartEditAgent}
-            onOpenCredential={setCredentialAgent}
-            onInspectTerminal={handleInspectTerminal}
-            onAddAgent={handleStartNewAgent}
-          />
+          <Suspense fallback={<ViewLoader />}>
+            <AgentListView
+              agents={activeAgentsList}
+              title="Fiscalização BAF"
+              subtitle="Brigada Fiscal e Inspeção"
+              fixedDepartment="FISCALIZACAO"
+              permissions={currentUser.permissions}
+              onSelectAgent={handleOpenAgentDetail}
+              onEditAgent={handleStartEditAgent}
+              onOpenCredential={setCredentialAgent}
+              onInspectTerminal={handleInspectTerminal}
+              onAddAgent={handleStartNewAgent}
+            />
+          </Suspense>
         )}
 
         {activeView === 'dept_fronteiras' && (
-          <AgentListView
-            agents={activeAgentsList}
-            title="Controlo de Fronteiras"
-            subtitle="Portos, Aeroporto e Postos Fronteiriços"
-            fixedDepartment="FRONTEIRAS"
-            permissions={currentUser.permissions}
-            onSelectAgent={handleOpenAgentDetail}
-            onEditAgent={handleStartEditAgent}
-            onOpenCredential={setCredentialAgent}
-            onInspectTerminal={handleInspectTerminal}
-            onAddAgent={handleStartNewAgent}
-          />
+          <Suspense fallback={<ViewLoader />}>
+            <AgentListView
+              agents={activeAgentsList}
+              title="Controlo de Fronteiras"
+              subtitle="Portos, Aeroporto e Postos Fronteiriços"
+              fixedDepartment="FRONTEIRAS"
+              permissions={currentUser.permissions}
+              onSelectAgent={handleOpenAgentDetail}
+              onEditAgent={handleStartEditAgent}
+              onOpenCredential={setCredentialAgent}
+              onInspectTerminal={handleInspectTerminal}
+              onAddAgent={handleStartNewAgent}
+            />
+          </Suspense>
         )}
 
         {activeView === 'reserve' && (
-          <AgentListView
-            agents={reserveAgentsList}
-            title="Pasta de Reserva"
-            subtitle="Agentes em Quadro de Reserva"
-            permissions={currentUser.permissions}
-            onSelectAgent={handleOpenAgentDetail}
-            onEditAgent={handleStartEditAgent}
-            onOpenCredential={setCredentialAgent}
-            onInspectTerminal={handleInspectTerminal}
-            onAddAgent={handleStartNewAgent}
-          />
+          <Suspense fallback={<ViewLoader />}>
+            <AgentListView
+              agents={reserveAgentsList}
+              title="Pasta de Reserva"
+              subtitle="Agentes em Quadro de Reserva"
+              permissions={currentUser.permissions}
+              onSelectAgent={handleOpenAgentDetail}
+              onEditAgent={handleStartEditAgent}
+              onOpenCredential={setCredentialAgent}
+              onInspectTerminal={handleInspectTerminal}
+              onAddAgent={handleStartNewAgent}
+            />
+          </Suspense>
         )}
 
         {activeView === 'honor_archive' && (
-          <AgentListView
-            agents={honorAgentsList}
-            title="Arquivo de Honra"
-            subtitle="Homenagem Em Memória"
-            permissions={currentUser.permissions}
-            onSelectAgent={handleOpenAgentDetail}
-            onEditAgent={handleStartEditAgent}
-            onOpenCredential={setCredentialAgent}
-            onInspectTerminal={handleInspectTerminal}
-            onAddAgent={handleStartNewAgent}
-          />
+          <Suspense fallback={<ViewLoader />}>
+            <AgentListView
+              agents={honorAgentsList}
+              title="Arquivo de Honra"
+              subtitle="Homenagem Em Memória"
+              permissions={currentUser.permissions}
+              onSelectAgent={handleOpenAgentDetail}
+              onEditAgent={handleStartEditAgent}
+              onOpenCredential={setCredentialAgent}
+              onInspectTerminal={handleInspectTerminal}
+              onAddAgent={handleStartNewAgent}
+            />
+          </Suspense>
         )}
 
         {activeView === 'agent_detail' && selectedAgent && (
-          <AgentDetailView
-            agent={selectedAgent}
-            currentUser={currentUser}
-            permissions={currentUser.permissions}
-            sidebarExpanded={sidebarExpanded}
-            onBack={() => setPinnedView('agents')}
-            onOpenCredential={setCredentialAgent}
-            onEdit={handleStartEditAgent}
-            onDelete={handleDeleteAgent}
-            onInspectTerminal={handleInspectTerminal}
-            onLogout={handleLogout}
-          />
+          <Suspense fallback={<ViewLoader />}>
+            <AgentDetailView
+              agent={selectedAgent}
+              currentUser={currentUser}
+              permissions={currentUser.permissions}
+              sidebarExpanded={sidebarExpanded}
+              onBack={() => setPinnedView('agents')}
+              onOpenCredential={setCredentialAgent}
+              onEdit={handleStartEditAgent}
+              onDelete={handleDeleteAgent}
+              onInspectTerminal={handleInspectTerminal}
+              onLogout={handleLogout}
+            />
+          </Suspense>
         )}
 
         {activeView === 'print_cards' && (

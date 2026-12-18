@@ -35,7 +35,9 @@ import {
   BloodType,
   PATENTE_OPTIONS,
 } from '../types/dga';
-import { GB_CREST_URL, OfficialDGACard } from './OfficialDGACard';
+import { OfficialDGACard } from './OfficialDGACard';
+import { GB_CREST_URL } from '../utils/cardAssets';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import {
   generateNextAgentCode,
   generateNextCardNumber,
@@ -48,7 +50,6 @@ import {
   getAgentReserveDate,
 } from '../utils/offlineStore';
 import { removePortraitBackgroundToPng } from '../utils/transparentPortrait';
-import { GoogleDrivePickerPanel } from './GoogleDrivePickerPanel';
 import {
   downloadDriveFileAsDataUrl,
   extractDriveFileId,
@@ -56,6 +57,10 @@ import {
   initGoogleAuth,
   normalizeImageOrDriveLink,
 } from '../utils/googleDriveAuth';
+
+const GoogleDrivePickerPanel = lazyWithRetry(() =>
+  import('./GoogleDrivePickerPanel').then((m) => ({ default: m.GoogleDrivePickerPanel }))
+);
 
 interface AgentFormViewProps {
   existingAgent?: Agent | null;
@@ -201,11 +206,12 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
   const [previewCardSide, setPreviewCardSide] = useState<'front' | 'back'>('front');
 
   useEffect(() => {
+    if (!photoSourceModalOpen && !(sigModalOpen && sigTab === 'DRIVE')) return;
     const unsubscribe = initGoogleAuth();
     return () => {
       unsubscribe();
     };
-  }, []);
+  }, [photoSourceModalOpen, sigModalOpen, sigTab]);
 
   const stopCameraStream = () => {
     if (cameraStreamRef.current) {
@@ -1475,15 +1481,23 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
                       />
                     </div>
                   </div>
-                  <GoogleDrivePickerPanel
-                    mode="drive"
-                    accentColor="purple"
-                    onSelectDataUrl={(dataUrl) => {
-                      setDraftSignatureUrl(dataUrl);
-                      setSignatureUrl(dataUrl);
-                      setSigModalOpen(false);
-                    }}
-                  />
+                  <React.Suspense
+                    fallback={
+                      <div className="py-6 text-center text-xs text-slate-400">
+                        A carregar seletor Google Drive...
+                      </div>
+                    }
+                  >
+                    <GoogleDrivePickerPanel
+                      mode="drive"
+                      accentColor="purple"
+                      onSelectDataUrl={(dataUrl) => {
+                        setDraftSignatureUrl(dataUrl);
+                        setSignatureUrl(dataUrl);
+                        setSigModalOpen(false);
+                      }}
+                    />
+                  </React.Suspense>
                 </div>
               )}
 
@@ -1598,17 +1612,25 @@ export const AgentFormView: React.FC<AgentFormViewProps> = ({
                 <p className="text-xs text-rose-600 font-medium">{photoLinkError}</p>
               )}
 
-              <GoogleDrivePickerPanel
-                mode={photoSourceTab === 'FOTO' ? 'photos' : 'drive'}
-                accentColor="blue"
-                onSelectDataUrl={async (dataUrl) => {
-                  setPhotoSourceModalOpen(false);
-                  setProcessingPhoto(true);
-                  const cleaned = await applyStudioBackgroundCleanup(dataUrl);
-                  setPhotoUrl(cleaned);
-                  setProcessingPhoto(false);
-                }}
-              />
+              <React.Suspense
+                fallback={
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    A carregar seletor Google Drive...
+                  </div>
+                }
+              >
+                <GoogleDrivePickerPanel
+                  mode={photoSourceTab === 'FOTO' ? 'photos' : 'drive'}
+                  accentColor="blue"
+                  onSelectDataUrl={async (dataUrl) => {
+                    setPhotoSourceModalOpen(false);
+                    setProcessingPhoto(true);
+                    const cleaned = await applyStudioBackgroundCleanup(dataUrl);
+                    setPhotoUrl(cleaned);
+                    setProcessingPhoto(false);
+                  }}
+                />
+              </React.Suspense>
 
               <div className="flex items-center justify-end gap-2.5 pt-1">
                 <button

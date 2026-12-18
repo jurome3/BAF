@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { AppView, UserAccount } from '../types/dga';
 import { DGA_EMBLEM_URL, PORTRAIT_ASSETS } from '../data/seedAgents';
-import { getCurrentGoogleUser } from '../utils/googleDriveAuth';
+import { getCachedGooglePhotoUrl } from '../utils/googleDriveAuth';
 
 interface SidebarProps {
   pinnedView: AppView;
@@ -68,6 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
   const suppressClickRef = useRef<boolean>(false);
   const hoveredViewRef = useRef<AppView | null>(null);
+  const hoverIntentTimerRef = useRef<number | null>(null);
   const dragRef = useRef<{
     active: boolean;
     isMouse: boolean;
@@ -143,7 +144,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   }, [isMobileOpen, onPreviewView]);
 
+  const clearHoverIntent = () => {
+    if (hoverIntentTimerRef.current) {
+      window.clearTimeout(hoverIntentTimerRef.current);
+      hoverIntentTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearHoverIntent();
+  }, []);
+
   const setPreviewItem = (id: AppView | null) => {
+    clearHoverIntent();
     if (hoveredViewRef.current === id) return;
     hoveredViewRef.current = id;
     setHoveredView(id);
@@ -311,10 +324,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
     };
   };
 
-  // Hover-to-preview on any device with pointer/mouse + leave reset
+  // Hover-to-preview with subtle 85ms dwell so gliding across rail items avoids rapid view thrashing
   const handlePointerEnterItem = (id: AppView, pointerType: string) => {
     if (pointerType !== 'mouse') return;
-    setPreviewItem(id);
+    clearHoverIntent();
+    hoverIntentTimerRef.current = window.setTimeout(() => {
+      hoverIntentTimerRef.current = null;
+      if (hoveredViewRef.current !== id) {
+        hoveredViewRef.current = id;
+        setHoveredView(id);
+        onPreviewView(id);
+      }
+    }, 85);
   };
 
   const handleSidebarLeave = () => {
@@ -326,7 +347,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const avatarSrc =
     user.avatarUrl ||
-    getCurrentGoogleUser()?.photoURL ||
+    getCachedGooglePhotoUrl() ||
     (user.role === 'SUPER_ADMIN'
       ? PORTRAIT_ASSETS.director
       : user.role === 'ADMIN'

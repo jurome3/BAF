@@ -24,7 +24,7 @@ import {
   CARD_SEAL_URL,
   COMMANDER_STAMP_URL,
   GB_CREST_URL,
-} from '../components/OfficialDGACard';
+} from './cardAssets';
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -119,15 +119,30 @@ export function exportAgentWord(agent: Agent) {
   );
 }
 
+const loadedImgCache = new Map<string, Promise<HTMLImageElement | null>>();
+
 function loadImg(src: string): Promise<HTMLImageElement | null> {
   if (!src) return Promise.resolve(null);
-  return new Promise((resolve) => {
+  const existing = loadedImgCache.get(src);
+  if (existing) return existing;
+
+  const promise = new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onerror = () => {
+      loadedImgCache.delete(src);
+      resolve(null);
+    };
     img.src = src;
   });
+
+  if (loadedImgCache.size >= 48) {
+    const firstKey = loadedImgCache.keys().next().value;
+    if (firstKey) loadedImgCache.delete(firstKey);
+  }
+  loadedImgCache.set(src, promise);
+  return promise;
 }
 
 function drawRoundedRectPath(
@@ -1074,10 +1089,11 @@ export async function renderOfficialCardToCanvas(
 
 export async function exportAgentCredentialPNG(agent: Agent, side: 'front' | 'back' = 'front') {
   const canvas = await renderOfficialCardToCanvas(agent, side);
-  const a = document.createElement('a');
-  a.href = canvas.toDataURL('image/png');
-  a.download = `Cartao_BAF_9x5_${agent.cardNumber}_${side === 'front' ? 'Frente' : 'Verso'}.png`;
-  a.click();
+  const blob = await canvasToBlob(canvas, 'image/png');
+  downloadBlob(
+    blob,
+    `Cartao_BAF_9x5_${agent.cardNumber}_${side === 'front' ? 'Frente' : 'Verso'}.png`
+  );
 }
 
 export async function exportAgentCredentialPDF(agent: Agent) {
@@ -1395,6 +1411,48 @@ function hexToRgbTuple(hex: string): [number, number, number] {
   return [0, 0, 0];
 }
 
+const imgPngCache = new WeakMap<HTMLImageElement, Map<number, string>>();
+const rotatedStampCache = new WeakMap<HTMLImageElement, string>();
+
+function imageElementToPngDataUrl(img: HTMLImageElement, targetScale = 2): string {
+  const byScale = imgPngCache.get(img);
+  const cached = byScale?.get(targetScale);
+  if (cached) return cached;
+
+  const w = Math.max(1, Math.round((img.naturalWidth || img.width) * targetScale));
+  const h = Math.max(1, Math.round((img.naturalHeight || img.height) * targetScale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const dataUrl = canvas.toDataURL('image/png');
+
+  if (byScale) {
+    byScale.set(targetScale, dataUrl);
+  } else {
+    imgPngCache.set(img, new Map([[targetScale, dataUrl]]));
+  }
+  return dataUrl;
+}
+
+function getRotatedStampDataUrl(stampImg: HTMLImageElement): string {
+  const cached = rotatedStampCache.get(stampImg);
+  if (cached) return cached;
+  const sCanvas = document.createElement('canvas');
+  sCanvas.width = 420;
+  sCanvas.height = 420;
+  const sCtx = sCanvas.getContext('2d')!;
+  sCtx.translate(210, 210);
+  sCtx.rotate((-6 * Math.PI) / 180);
+  sCtx.drawImage(stampImg, -210, -210, 420, 420);
+  const dataUrl = sCanvas.toDataURL('image/png');
+  rotatedStampCache.set(stampImg, dataUrl);
+  return dataUrl;
+}
+
 function pdfFillPolygon(
   doc: import('jspdf').jsPDF,
   points: [number, number][],
@@ -1408,7 +1466,8 @@ function pdfFillPolygon(
     ...points.slice(1).map(([x, y]) => ({ op: 'l' as const, c: [x, y] })),
     { op: 'h' as const, c: [] },
   ];
-  doc.path(ops, 'F');
+  doc.path(ops);
+  doc.fill();
 }
 
 function drawPdfBottomTriColorStripe(doc: import('jspdf').jsPDF) {
@@ -1449,47 +1508,65 @@ function drawPdfBottomTriColorStripe(doc: import('jspdf').jsPDF) {
   );
 }
 
+const cr80BgCache = new Map<string, Promise<string>>();
+
 async function buildCR80BackgroundDataUrl(
   bgUrl: string,
   rosetteUrl: string,
   showOfficialOverlay: boolean
 ): Promise<string> {
-  const W = 2022;
-  const H = 1275;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, W, H);
+  const cacheKey = `${bgUrl}|${rosetteUrl}|${showOfficialOverlay ? '1' : '0'}`;
+  const cached = cr80BgCache.get(cacheKey);
+  if (cached) return cached;
 
-  const [bgImg, rosetteImg] = await Promise.all([
-    bgUrl ? loadImg(bgUrl) : Promise.resolve(null),
-    showOfficialOverlay ? loadImg(rosetteUrl) : Promise.resolve(null),
-  ]);
+  const task = (async () => {
+    const W = 2022;
+    const H = 1275;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
 
-  if (bgImg) {
-    ctx.save();
-    ctx.globalAlpha = CARD_LAYER_OPACITY.waves;
-    ctx.drawImage(bgImg, 0, 0, W, H);
-    ctx.restore();
+    const [bgImg, rosetteImg] = await Promise.all([
+      bgUrl ? loadImg(bgUrl) : Promise.resolve(null),
+      showOfficialOverlay ? loadImg(rosetteUrl) : Promise.resolve(null),
+    ]);
+
+    if (bgImg) {
+      ctx.save();
+      ctx.globalAlpha = CARD_LAYER_OPACITY.waves;
+      ctx.drawImage(bgImg, 0, 0, W, H);
+      ctx.restore();
+    }
+    if (rosetteImg) {
+      ctx.save();
+      ctx.globalAlpha = CARD_LAYER_OPACITY.rosette;
+      drawCoverImage(ctx, rosetteImg, 0, 0, W, H, 'center');
+      ctx.restore();
+    }
+    if (showOfficialOverlay) {
+      ctx.save();
+      ctx.fillStyle = '#C7B48B';
+      ctx.font = `900 ${Math.round(13.7 * (W / (CR80_WIDTH_MM / PX_TO_MM)))}px "Plus Jakarta Sans", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BAF', W * 0.498, H * 0.542);
+      ctx.restore();
+    }
+    return canvas.toDataURL('image/png');
+  })().catch((err) => {
+    cr80BgCache.delete(cacheKey);
+    throw err;
+  });
+
+  if (cr80BgCache.size >= 8) {
+    const firstKey = cr80BgCache.keys().next().value;
+    if (firstKey) cr80BgCache.delete(firstKey);
   }
-  if (rosetteImg) {
-    ctx.save();
-    ctx.globalAlpha = CARD_LAYER_OPACITY.rosette;
-    drawCoverImage(ctx, rosetteImg, 0, 0, W, H, 'center');
-    ctx.restore();
-  }
-  if (showOfficialOverlay) {
-    ctx.save();
-    ctx.fillStyle = '#C7B48B';
-    ctx.font = `900 ${Math.round(13.7 * (W / (CR80_WIDTH_MM / PX_TO_MM)))}px "Plus Jakarta Sans", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('BAF', W * 0.498, H * 0.542);
-    ctx.restore();
-  }
-  return canvas.toDataURL('image/png');
+  cr80BgCache.set(cacheKey, task);
+  return task;
 }
 
 async function buildCR80PortraitSealDataUrl(
@@ -1854,19 +1931,36 @@ async function renderCR80VectorPdfPage(
     );
 
     if (crestImg) {
-      const cw = mmSize(24.4);
-      const ch = mmSize(19.5);
-      const boxCx = ox + (CR80_WIDTH_MM * 0.276) / 2;
-      doc.addImage(crestImg, 'PNG', boxCx - cw / 2, oy + 1.15, cw, ch);
+      const crestPng = imageElementToPngDataUrl(crestImg, 2);
+      if (crestPng) {
+        const cw = mmSize(24.4);
+        const ch = mmSize(19.5);
+        const boxCx = ox + (CR80_WIDTH_MM * 0.276) / 2;
+        doc.addImage(crestPng, 'PNG', boxCx - cw / 2, oy + 1.15, cw, ch);
+      }
     }
 
     const trapCx = ox + (CR80_WIDTH_MM * 0.276) / 2;
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(4.8 * PX_TO_PT);
-    doc.text('REPÚBLICA DA GUINÉ-BISSAU', trapCx, oy + 8.3, { align: 'center' });
-    doc.setFontSize(4.45 * PX_TO_PT);
-    doc.text('MINISTÉRIO DAS FINANÇAS', trapCx, oy + 9.9, { align: 'center' });
+    drawFittedVectorText(
+      doc,
+      'REPÚBLICA DA GUINÉ-BISSAU',
+      trapCx,
+      oy + 8.3,
+      CR80_WIDTH_MM * 0.24,
+      4.8 * PX_TO_PT,
+      'center'
+    );
+    drawFittedVectorText(
+      doc,
+      'MINISTÉRIO DAS FINANÇAS',
+      trapCx,
+      oy + 9.9,
+      CR80_WIDTH_MM * 0.22,
+      4.45 * PX_TO_PT,
+      'center'
+    );
 
     const rightTitleX = ox + CR80_WIDTH_MM * 0.345;
     doc.setTextColor(255, 255, 255);
@@ -1962,24 +2056,41 @@ async function renderCR80VectorPdfPage(
   }
 
   if (crestImg) {
-    doc.addImage(
-      crestImg,
-      'PNG',
-      mmX(el.logo.left),
-      mmY(el.logo.top),
-      mmSize(el.logo.width || 25.5),
-      mmSize(el.logo.height || 20.5)
-    );
+    const crestPng = imageElementToPngDataUrl(crestImg, 2);
+    if (crestPng) {
+      doc.addImage(
+        crestPng,
+        'PNG',
+        mmX(el.logo.left),
+        mmY(el.logo.top),
+        mmSize(el.logo.width || 25.5),
+        mmSize(el.logo.height || 20.5)
+      );
+    }
   }
 
   if (config.showOfficialOverlay) {
     const trapCx = mmX(1.5 + 39);
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(4.8 * PX_TO_PT);
-    doc.text('REPÚBLICA DA GUINÉ-BISSAU', trapCx, mmY(28.5 + 4.3), { align: 'center' });
-    doc.setFontSize(4.45 * PX_TO_PT);
-    doc.text('MINISTÉRIO DAS FINANÇAS', trapCx, mmY(28.5 + 6.1), { align: 'center' });
+    drawFittedVectorText(
+      doc,
+      'REPÚBLICA DA GUINÉ-BISSAU',
+      trapCx,
+      mmY(33.2),
+      mmSize(75),
+      4.8 * PX_TO_PT,
+      'center'
+    );
+    drawFittedVectorText(
+      doc,
+      'MINISTÉRIO DAS FINANÇAS',
+      trapCx,
+      mmY(39.5),
+      mmSize(70),
+      4.45 * PX_TO_PT,
+      'center'
+    );
   }
 
   if (config.showOrgName) {
@@ -2179,8 +2290,8 @@ async function renderCR80VectorPdfPage(
     doc.text(member.issueDate, mmX(vx), mmY(vy + 9.2));
     doc.text(member.validUntil, mmX(col2X), mmY(vy + 9.2));
 
-    const boxTop = vy + 11.4;
-    const boxH = 21.5;
+    const boxTop = vy + 12.2;
+    const boxH = 21.0;
     doc.setDrawColor(0, 0, 0);
     doc.setLineWidth(mmSize(0.65));
     doc.roundedRect(mmX(vx), mmY(boxTop), mmSize(vw), mmSize(boxH), mmSize(3), mmSize(3), 'S');
@@ -2188,12 +2299,12 @@ async function renderCR80VectorPdfPage(
     const padX = vx + 3.8;
     const col2BoxX = vx + 3.8 + (vw - 7.6 - 6.5) / 2 + 6.5;
     doc.setFontSize(4.25 * PX_TO_PT);
-    doc.text('BI Nº / ID NO.:', mmX(padX), mmY(boxTop + 5.0));
-    doc.text('EMISSÃO DO BI / DATE OF ISSUE:', mmX(col2BoxX), mmY(boxTop + 5.0));
+    doc.text('BI Nº / ID NO.:', mmX(padX), mmY(boxTop + 5.2));
+    doc.text('EMISSÃO DO BI / DATE OF ISSUE:', mmX(col2BoxX), mmY(boxTop + 5.2));
 
     doc.setFontSize(5.25 * PX_TO_PT);
-    doc.text(member.biNumber || '—', mmX(padX), mmY(boxTop + 10.6));
-    doc.text(member.biIssueDate || '—', mmX(col2BoxX), mmY(boxTop + 10.6));
+    doc.text(member.biNumber || '—', mmX(padX), mmY(boxTop + 10.8));
+    doc.text(member.biIssueDate || '—', mmX(col2BoxX), mmY(boxTop + 10.8));
 
     doc.setFontSize(3.95 * PX_TO_PT);
     doc.text('ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU', mmX(padX), mmY(boxTop + 15.6));
@@ -2271,23 +2382,26 @@ async function renderCR80VectorPdfPage(
     const sigBoxTop = py + 4.0;
     const sigBoxH = ph - 4.0;
     if (presSigImg && config.presidentSignatureUrl) {
-      const ratio = presSigImg.width / Math.max(1, presSigImg.height);
-      const maxH = mmSize(sigBoxH - 1.2);
-      const maxW = mmSize(pw);
-      let drawW = maxH * ratio;
-      let drawH = maxH;
-      if (drawW > maxW) {
-        drawW = maxW;
-        drawH = drawW / ratio;
+      const presSigPng = imageElementToPngDataUrl(presSigImg, 2);
+      if (presSigPng) {
+        const ratio = presSigImg.width / Math.max(1, presSigImg.height);
+        const maxH = mmSize(sigBoxH - 1.2);
+        const maxW = mmSize(pw);
+        let drawW = maxH * ratio;
+        let drawH = maxH;
+        if (drawW > maxW) {
+          drawW = maxW;
+          drawH = drawW / ratio;
+        }
+        doc.addImage(
+          presSigPng,
+          'PNG',
+          mmX(px + pw / 2) - drawW / 2,
+          mmY(py + ph - 0.5) - drawH,
+          drawW,
+          drawH
+        );
       }
-      doc.addImage(
-        config.presidentSignatureUrl,
-        'PNG',
-        mmX(px + pw / 2) - drawW / 2,
-        mmY(py + ph - 0.5) - drawH,
-        drawW,
-        drawH
-      );
     } else {
       const sigPng = renderSignatureTextToPng(
         'O Comandante-Geral',
@@ -2309,14 +2423,7 @@ async function renderCR80VectorPdfPage(
     const stampSize = mmSize(28);
     const stampX = ox + CR80_WIDTH_MM * (1 - 0.245) - stampSize;
     const stampY = oy + CR80_HEIGHT_MM * (1 - 0.022) - stampSize;
-    const sCanvas = document.createElement('canvas');
-    sCanvas.width = 420;
-    sCanvas.height = 420;
-    const sCtx = sCanvas.getContext('2d')!;
-    sCtx.translate(210, 210);
-    sCtx.rotate((-6 * Math.PI) / 180);
-    sCtx.drawImage(stampImg, -210, -210, 420, 420);
-    doc.addImage(sCanvas.toDataURL('image/png'), 'PNG', stampX, stampY, stampSize, stampSize);
+    doc.addImage(getRotatedStampDataUrl(stampImg), 'PNG', stampX, stampY, stampSize, stampSize);
   }
 
   // Vector Pure #000000 QR Code

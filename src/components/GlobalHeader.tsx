@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, LogOut, Menu, Plus, Settings, User } from 'lucide-react';
 import { Agent, AppView, UserAccount } from '../types/dga';
 import { DGA_EMBLEM_URL, PORTRAIT_ASSETS } from '../data/seedAgents';
-import { getCurrentGoogleUser } from '../utils/googleDriveAuth';
+import { getCachedGooglePhotoUrl } from '../utils/googleDriveAuth';
 
 interface GlobalHeaderProps {
   title: string;
@@ -46,6 +46,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   const bellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!menuOpen && !bellOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (menuRef.current && !menuRef.current.contains(target)) {
@@ -57,11 +58,11 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [menuOpen, bellOpen]);
 
   const avatarSrc =
     user.avatarUrl ||
-    getCurrentGoogleUser()?.photoURL ||
+    getCachedGooglePhotoUrl() ||
     (user.role === 'SUPER_ADMIN'
       ? PORTRAIT_ASSETS.director
       : user.role === 'ADMIN'
@@ -77,16 +78,37 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   }, [user.name]);
 
   const notifications = useMemo(() => {
-    const sortedByCreated = [...agents].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    const sortedByUpdated = [...agents].sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-    );
-    const newest = sortedByCreated[0];
-    const latestUpdated =
-      sortedByUpdated.find((a) => a.id !== newest?.id) || sortedByUpdated[0];
-    const activeCount = agents.filter((a) => a.status === 'ATIVO').length;
+    let newest: Agent | undefined;
+    let newestTs = -Infinity;
+    let latestUpdated: Agent | undefined;
+    let latestUpdatedTs = -Infinity;
+    let secondUpdated: Agent | undefined;
+    let secondUpdatedTs = -Infinity;
+    let activeCount = 0;
+
+    for (const a of agents) {
+      if (a.status === 'ATIVO') activeCount++;
+      const cTs = new Date(a.createdAt).getTime() || 0;
+      if (cTs > newestTs) {
+        newestTs = cTs;
+        newest = a;
+      }
+      const uTs = new Date(a.updatedAt).getTime() || 0;
+      if (uTs > latestUpdatedTs) {
+        secondUpdated = latestUpdated;
+        secondUpdatedTs = latestUpdatedTs;
+        latestUpdated = a;
+        latestUpdatedTs = uTs;
+      } else if (uTs > secondUpdatedTs) {
+        secondUpdated = a;
+        secondUpdatedTs = uTs;
+      }
+    }
+
+    const resolvedUpdated =
+      latestUpdated && newest && latestUpdated.id === newest.id && secondUpdated
+        ? secondUpdated
+        : latestUpdated;
 
     return [
       newest
@@ -98,13 +120,13 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
             agent: newest,
           }
         : null,
-      latestUpdated
+      resolvedUpdated
         ? {
-            id: `hdr-upd-${latestUpdated.id}`,
+            id: `hdr-upd-${resolvedUpdated.id}`,
             dotColor: 'bg-[#00995D]',
-            title: `Ficha Atualizada: ${latestUpdated.cardNumber} · ${latestUpdated.rankTitle}`,
-            subtitle: `${formatRelativeTimePt(latestUpdated.updatedAt)} · Atualização de cadastro`,
-            agent: latestUpdated,
+            title: `Ficha Atualizada: ${resolvedUpdated.cardNumber} · ${resolvedUpdated.rankTitle}`,
+            subtitle: `${formatRelativeTimePt(resolvedUpdated.updatedAt)} · Atualização de cadastro`,
+            agent: resolvedUpdated,
           }
         : null,
       {

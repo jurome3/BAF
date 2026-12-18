@@ -7,8 +7,8 @@ import {
   CARD_SEAL_URL,
   COMMANDER_STAMP_URL,
   GB_CREST_URL,
-  OfficialDGACard,
-} from './OfficialDGACard';
+} from '../utils/cardAssets';
+import { OfficialDGACard } from './OfficialDGACard';
 
 interface DigitalIDCardModalProps {
   agent: Agent;

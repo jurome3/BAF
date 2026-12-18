@@ -22,7 +22,7 @@ import {
   CARD_LAYER_OPACITY,
   CARD_SEAL_URL,
   COMMANDER_STAMP_URL,
-} from './OfficialDGACard';
+} from '../utils/cardAssets';
 
 export interface MemberCardProps {
   member: CardMember;
@@ -39,7 +39,7 @@ export interface MemberCardProps {
 
 const DEFAULT_CONFIG = createDefaultCardStudioConfig();
 
-export const MemberCard: React.FC<MemberCardProps> = ({
+const MemberCardComponent: React.FC<MemberCardProps> = ({
   member,
   config = DEFAULT_CONFIG,
   side = 'both',
@@ -1018,5 +1018,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
     </div>
   );
 };
+
+export const MemberCard = React.memo(MemberCardComponent);
 
 export default MemberCard;

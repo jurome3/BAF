@@ -21,8 +21,8 @@ import {
 } from 'lucide-react';
 import { Agent, DEPARTMENT_LABELS, UserAccount, UserPermissions } from '../types/dga';
 import { PORTRAIT_ASSETS } from '../data/seedAgents';
-import { CARD_SEAL_URL } from './OfficialDGACard';
-import { getCurrentGoogleUser } from '../utils/googleDriveAuth';
+import { CARD_SEAL_URL } from '../utils/cardAssets';
+import { getCachedGooglePhotoUrl } from '../utils/googleDriveAuth';
 import {
   formatDisplayDate,
   formatValidityDate,
@@ -94,6 +94,7 @@ export const AgentDetailView: React.FC<AgentDetailViewProps> = ({
   const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!userMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
@@ -101,7 +102,7 @@ export const AgentDetailView: React.FC<AgentDetailViewProps> = ({
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
+  }, [userMenuOpen]);
 
   useEffect(() => {
     let mounted = true;
@@ -144,7 +145,7 @@ export const AgentDetailView: React.FC<AgentDetailViewProps> = ({
 
   const loggedUserAvatar =
     currentUser.avatarUrl ||
-    getCurrentGoogleUser()?.photoURL ||
+    getCachedGooglePhotoUrl() ||
     (currentUser.role === 'SUPER_ADMIN'
       ? PORTRAIT_ASSETS.director
       : currentUser.role === 'ADMIN'

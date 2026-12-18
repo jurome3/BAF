@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'baf-cartoes-v1.2.1';
+const CACHE_VERSION = 'baf-cartoes-v1.2.2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -19,7 +19,6 @@ const APP_SHELL_URLS = [
   '/assets/brigada-seal-base.webp',
   '/assets/commander-stamp.webp',
   '/assets/gb-coat-of-arms.webp',
-  '/assets/gb-coat-of-arms-clean.png',
   '/assets/portraits/director.webp',
   '/assets/portraits/inspector.webp',
   '/assets/portraits/officer.webp',

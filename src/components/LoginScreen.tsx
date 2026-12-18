@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { UserAccount } from '../types/dga';
 import { DGA_EMBLEM_URL } from '../data/seedAgents';
-import { GB_CREST_URL } from './OfficialDGACard';
+import { GB_CREST_URL } from '../utils/cardAssets';
 import { loginWithSupabase, registerWithSupabase } from '../utils/supabaseApi';
 
 interface LoginScreenProps {

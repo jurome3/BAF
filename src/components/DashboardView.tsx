@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Building2,
@@ -6,7 +6,7 @@ import {
   Shield,
 } from 'lucide-react';
 import { Agent, AppView } from '../types/dga';
-import { GB_CREST_URL } from './OfficialDGACard';
+import { GB_CREST_URL } from '../utils/cardAssets';
 
 interface DashboardViewProps {
   agents: Agent[];
@@ -73,12 +73,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }, 180);
   };
 
-  const activeAgents = useMemo(() => agents.filter((a) => a.status === 'ATIVO'), [agents]);
-  const dgCount = activeAgents.filter((a) => a.department === 'DIRECAO_GERAL').length;
-  const fiscCount = activeAgents.filter((a) => a.department === 'FISCALIZACAO').length;
-  const frontCount = activeAgents.filter((a) => a.department === 'FRONTEIRAS').length;
+  useEffect(() => {
+    return () => {
+      if (touchReleaseTimerRef.current) {
+        window.clearTimeout(touchReleaseTimerRef.current);
+      }
+    };
+  }, []);
 
-  const totalActive = activeAgents.length;
+  const { dgCount, fiscCount, frontCount, totalActive } = useMemo(() => {
+    let dg = 0;
+    let fisc = 0;
+    let front = 0;
+    let active = 0;
+    for (const a of agents) {
+      if (a.status !== 'ATIVO') continue;
+      active++;
+      if (a.department === 'DIRECAO_GERAL') dg++;
+      else if (a.department === 'FISCALIZACAO') fisc++;
+      else if (a.department === 'FRONTEIRAS') front++;
+    }
+    return { dgCount: dg, fiscCount: fisc, frontCount: front, totalActive: active };
+  }, [agents]);
+
   const operationalPct = agents.length > 0 ? Math.round((totalActive / agents.length) * 100) : 100;
 
   const dgPct = totalActive > 0 ? Math.round((dgCount / totalActive) * 100) : 0;
@@ -86,16 +103,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const frontPct = totalActive > 0 ? Math.round((frontCount / totalActive) * 100) : 0;
 
   const recentEvents = useMemo(() => {
-    const sortedByCreated = [...agents].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    const sortedByUpdated = [...agents].sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-    );
+    let newest: Agent | undefined;
+    let newestTs = -Infinity;
+    let latestUpdated: Agent | undefined;
+    let latestUpdatedTs = -Infinity;
+    let secondUpdated: Agent | undefined;
+    let secondUpdatedTs = -Infinity;
 
-    const newest = sortedByCreated[0];
-    const latestUpdated =
-      sortedByUpdated.find((a) => a.id !== newest?.id) || sortedByUpdated[0];
+    for (const a of agents) {
+      const cTs = new Date(a.createdAt).getTime() || 0;
+      if (cTs > newestTs) {
+        newestTs = cTs;
+        newest = a;
+      }
+      const uTs = new Date(a.updatedAt).getTime() || 0;
+      if (uTs > latestUpdatedTs) {
+        secondUpdated = latestUpdated;
+        secondUpdatedTs = latestUpdatedTs;
+        latestUpdated = a;
+        latestUpdatedTs = uTs;
+      } else if (uTs > secondUpdatedTs) {
+        secondUpdated = a;
+        secondUpdatedTs = uTs;
+      }
+    }
+
+    const resolvedUpdated =
+      latestUpdated && newest && latestUpdated.id === newest.id && secondUpdated
+        ? secondUpdated
+        : latestUpdated;
 
     return [
       newest
@@ -107,13 +143,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             agent: newest,
           }
         : null,
-      latestUpdated
+      resolvedUpdated
         ? {
-            id: `evt-upd-${latestUpdated.id}`,
+            id: `evt-upd-${resolvedUpdated.id}`,
             dotColor: 'bg-[#00995D]',
-            title: `Ficha Atualizada: ${latestUpdated.cardNumber} · ${latestUpdated.rankTitle}`,
-            subtitle: `${formatRelativeTimePt(latestUpdated.updatedAt)} · Atualização de cadastro`,
-            agent: latestUpdated,
+            title: `Ficha Atualizada: ${resolvedUpdated.cardNumber} · ${resolvedUpdated.rankTitle}`,
+            subtitle: `${formatRelativeTimePt(resolvedUpdated.updatedAt)} · Atualização de cadastro`,
+            agent: resolvedUpdated,
           }
         : null,
       {

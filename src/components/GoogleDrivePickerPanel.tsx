@@ -7,7 +7,6 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
-import { User } from 'firebase/auth';
 import {
   clearCachedGoogleToken,
   downloadDriveFileAsDataUrl,
@@ -17,6 +16,7 @@ import {
   getGoogleAccessToken,
   googleLogout,
   googleSignIn,
+  GoogleUserSummary,
   listDriveImageFiles,
 } from '../utils/googleDriveAuth';
 
@@ -31,7 +31,7 @@ export const GoogleDrivePickerPanel: React.FC<GoogleDrivePickerPanelProps> = ({
   onSelectDataUrl,
   accentColor = 'blue',
 }) => {
-  const [googleUser, setGoogleUser] = useState<User | null>(() => getCurrentGoogleUser());
+  const [googleUser, setGoogleUser] = useState<GoogleUserSummary | null>(() => getCurrentGoogleUser());
   const [token, setToken] = useState<string | null>(() => getGoogleAccessToken());
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);

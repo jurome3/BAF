@@ -1,27 +1,16 @@
-import { getApp, getApps, initializeApp } from 'firebase/app';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  User,
-} from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
-
 export const SCOPES = [
   'https://www.googleapis.com/auth/drive.readonly',
   'https://www.googleapis.com/auth/drive.photos.readonly',
 ];
 
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(app);
+const SESSION_USER_KEY = 'baf_google_user_summary_v1';
 
-const provider = new GoogleAuthProvider();
-SCOPES.forEach((scope) => provider.addScope(scope));
-provider.setCustomParameters({ prompt: 'select_account' });
-
-let isSigningIn = false;
-let cachedAccessToken: string | null = null;
+export interface GoogleUserSummary {
+  uid: string;
+  displayName: string | null;
+  email: string | null;
+  photoURL: string | null;
+}
 
 export interface DriveImageFile {
   id: string;
@@ -32,37 +21,150 @@ export interface DriveImageFile {
   size?: string;
 }
 
+let isSigningIn = false;
+let cachedAccessToken: string | null = null;
+let cachedUser: GoogleUserSummary | null = loadStoredGoogleUser();
+
+function loadStoredGoogleUser(): GoogleUserSummary | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GoogleUserSummary>;
+    if (typeof parsed.uid !== 'string') return null;
+    return {
+      uid: parsed.uid,
+      displayName: typeof parsed.displayName === 'string' ? parsed.displayName : null,
+      email: typeof parsed.email === 'string' ? parsed.email : null,
+      photoURL: typeof parsed.photoURL === 'string' ? parsed.photoURL : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function setStoredGoogleUser(user: GoogleUserSummary | null): void {
+  cachedUser = user;
+  if (typeof window === 'undefined') return;
+  try {
+    if (user) {
+      window.sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+    } else {
+      window.sessionStorage.removeItem(SESSION_USER_KEY);
+    }
+  } catch {
+    // Ignore sessionStorage errors cleanly
+  }
+}
+
+function toSummary(user: {
+  uid: string;
+  displayName: string | null;
+  email: string | null;
+  photoURL: string | null;
+}): GoogleUserSummary {
+  return {
+    uid: user.uid,
+    displayName: user.displayName,
+    email: user.email,
+    photoURL: user.photoURL,
+  };
+}
+
+let firebaseContextPromise: Promise<{
+  auth: import('firebase/auth').Auth;
+  GoogleAuthProvider: typeof import('firebase/auth').GoogleAuthProvider;
+  onAuthStateChanged: typeof import('firebase/auth').onAuthStateChanged;
+  signInWithPopup: typeof import('firebase/auth').signInWithPopup;
+  provider: import('firebase/auth').GoogleAuthProvider;
+}> | null = null;
+
+async function getFirebaseClient() {
+  if (!firebaseContextPromise) {
+    firebaseContextPromise = (async () => {
+      const [{ getApp, getApps, initializeApp }, authMod, configMod] = await Promise.all([
+        import('firebase/app'),
+        import('firebase/auth'),
+        import('../../firebase-applet-config.json'),
+      ]);
+      const firebaseConfig = configMod.default;
+      const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+      const auth = authMod.getAuth(app);
+      const provider = new authMod.GoogleAuthProvider();
+      SCOPES.forEach((scope) => provider.addScope(scope));
+      provider.setCustomParameters({ prompt: 'select_account' });
+      return {
+        auth,
+        GoogleAuthProvider: authMod.GoogleAuthProvider,
+        onAuthStateChanged: authMod.onAuthStateChanged,
+        signInWithPopup: authMod.signInWithPopup,
+        provider,
+      };
+    })();
+  }
+  return firebaseContextPromise;
+}
+
 export const initGoogleAuth = (
-  onAuthSuccess?: (user: User, token: string) => void,
+  onAuthSuccess?: (user: GoogleUserSummary, token: string) => void,
   onAuthFailure?: () => void
 ) => {
-  return onAuthStateChanged(auth, (user: User | null) => {
-    if (user && cachedAccessToken) {
-      onAuthSuccess?.(user, cachedAccessToken);
-    } else if (!isSigningIn) {
-      if (!user) cachedAccessToken = null;
+  let cancelled = false;
+  let unsubscribe: (() => void) | null = null;
+
+  void getFirebaseClient()
+    .then(({ auth, onAuthStateChanged }) => {
+      if (cancelled) return;
+      unsubscribe = onAuthStateChanged(auth, (user) => {
+        if (user) {
+          const summary = toSummary(user);
+          setStoredGoogleUser(summary);
+          if (cachedAccessToken) {
+            onAuthSuccess?.(summary, cachedAccessToken);
+          } else if (!isSigningIn) {
+            onAuthFailure?.();
+          }
+        } else if (!isSigningIn) {
+          cachedAccessToken = null;
+          setStoredGoogleUser(null);
+          onAuthFailure?.();
+        }
+      });
+    })
+    .catch(() => {
       onAuthFailure?.();
-    }
-  });
+    });
+
+  return () => {
+    cancelled = true;
+    unsubscribe?.();
+  };
 };
 
-export const googleSignIn = async (): Promise<{ user: User; accessToken: string }> => {
+export const googleSignIn = async (): Promise<{
+  user: GoogleUserSummary;
+  accessToken: string;
+}> => {
   try {
     isSigningIn = true;
+    const { auth, provider, GoogleAuthProvider, signInWithPopup } = await getFirebaseClient();
     const result = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Não foi possível obter o token de acesso do Google.');
     }
     cachedAccessToken = credential.accessToken;
-    return { user: result.user, accessToken: cachedAccessToken };
+    const summary = toSummary(result.user);
+    setStoredGoogleUser(summary);
+    return { user: summary, accessToken: cachedAccessToken };
   } finally {
     isSigningIn = false;
   }
 };
 
 export const getGoogleAccessToken = (): string | null => cachedAccessToken;
-export const getCurrentGoogleUser = (): User | null => auth.currentUser;
+export const getCurrentGoogleUser = (): GoogleUserSummary | null => cachedUser;
+export const getCachedGooglePhotoUrl = (): string | null => cachedUser?.photoURL || null;
 
 export const clearCachedGoogleToken = () => {
   cachedAccessToken = null;
@@ -70,7 +172,13 @@ export const clearCachedGoogleToken = () => {
 
 export const googleLogout = async () => {
   cachedAccessToken = null;
-  await auth.signOut();
+  setStoredGoogleUser(null);
+  try {
+    const { auth } = await getFirebaseClient();
+    await auth.signOut();
+  } catch {
+    // Ignore if Firebase auth wasn't initialized yet
+  }
 };
 
 export function extractDriveFileId(rawUrl: string): string | null {

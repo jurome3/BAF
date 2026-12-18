@@ -22,7 +22,7 @@ import {
   createDefaultCardStudioConfig,
 } from '../utils/cardStudioStore';
 import { MemberCard } from './MemberCard';
-import { CARD_BG_WAVES_URL, GB_CREST_URL } from './OfficialDGACard';
+import { CARD_BG_WAVES_URL, GB_CREST_URL } from '../utils/cardAssets';
 
 interface CardDesignerStudioProps {
   sampleMember: CardMember;
