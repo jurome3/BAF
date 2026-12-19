@@ -6,6 +6,6 @@ export const COMMANDER_STAMP_URL = '/assets/commander-stamp.webp';
 
 export const CARD_LAYER_OPACITY = {
   waves: 1,
-  rosette: 0.55,
-  photoSeal: 0.72,
+  rosette: 0.88,
+  photoSeal: 0.82,
 };

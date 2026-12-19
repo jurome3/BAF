@@ -188,8 +188,9 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
     import('qrcode')
       .then((QRCode) =>
         QRCode.toDataURL(verifyUrl, {
-          width: 220,
-          margin: 0,
+          width: 320,
+          margin: 1,
+          errorCorrectionLevel: 'H',
           color: { dark: '#000000', light: '#00000000' },
         })
       )
@@ -237,6 +238,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
             opacity: CARD_LAYER_OPACITY.waves,
             transform: 'scale(1.032)',
             transformOrigin: '10% 50%',
+            filter: 'contrast-125 saturate-125',
           }}
           className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
         />
@@ -244,7 +246,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
           src={CARD_BG_ROSETTE_URL}
           alt=""
           aria-hidden="true"
-          style={{ opacity: CARD_LAYER_OPACITY.rosette }}
+          style={{ opacity: CARD_LAYER_OPACITY.rosette, filter: 'contrast-125 saturate-125' }}
           className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
         />
         <div
@@ -391,6 +393,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
           opacity: CARD_LAYER_OPACITY.waves,
           transform: 'scale(1.032)',
           transformOrigin: '10% 50%',
+          filter: 'contrast-125 saturate-125',
         }}
         className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
       />
@@ -398,7 +401,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
         src={CARD_BG_ROSETTE_URL}
         alt=""
         aria-hidden="true"
-        style={{ opacity: CARD_LAYER_OPACITY.rosette }}
+        style={{ opacity: CARD_LAYER_OPACITY.rosette, filter: 'contrast-125 saturate-125' }}
         className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
       />
       <div
@@ -457,10 +460,10 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
           alt="Brasão da República da Guiné-Bissau"
           className="w-[7.9cqw] h-[6.3cqw] object-contain"
         />
-        <p className="text-[1.47cqw] font-extrabold tracking-[0.005em] text-white leading-[1.12] mt-[0.25cqw] uppercase whitespace-nowrap">
+        <p className="text-[1.47cqw] font-black tracking-[0.005em] text-white leading-[1.12] mt-[0.25cqw] uppercase whitespace-nowrap">
           REPÚBLICA DA GUINÉ-BISSAU
         </p>
-        <p className="text-[1.37cqw] font-bold tracking-[0.01em] text-white/95 leading-[1.12] mt-[0.08cqw] uppercase whitespace-nowrap">
+        <p className="text-[1.37cqw] font-black tracking-[0.01em] text-white/95 leading-[1.12] mt-[0.08cqw] uppercase whitespace-nowrap">
           MINISTÉRIO DAS FINANÇAS
         </p>
       </div>
@@ -497,19 +500,19 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
       {/* 4. CARD TITLE & Nº / NO. ROW */}
       <div className="absolute top-[26.6%] left-[4.4%] right-[4.4%] z-20 flex items-start justify-between gap-[1.5cqw]">
         <div className="leading-none">
-          <p className="font-display text-[2.45cqw] font-extrabold tracking-[-0.01em] text-black uppercase whitespace-nowrap">
+          <p className="font-display text-[2.55cqw] font-black tracking-[-0.01em] text-black uppercase whitespace-nowrap">
             BILHETE DE IDENTIDADE PROFISSIONAL
           </p>
-          <p className="font-display text-[1.68cqw] font-extrabold tracking-[0.01em] text-black uppercase mt-[0.26cqw]">
+          <p className="font-display text-[1.72cqw] font-black tracking-[0.01em] text-black uppercase mt-[0.26cqw]">
             PROFESSIONAL IDENTITY CARD
           </p>
         </div>
 
         <div className="flex items-baseline gap-[0.7cqw] shrink-0 pt-[0.55cqw] pr-[2.4cqw]">
-          <span className="font-display text-[2.45cqw] font-extrabold text-black">
+          <span className="font-display text-[2.55cqw] font-black text-black">
             Nº / NO.
           </span>
-          <span className="font-display text-[2.15cqw] font-extrabold text-black border-b-[0.16cqw] border-black pb-[0.12cqw] px-[0.25cqw] leading-none">
+          <span className="font-display text-[2.25cqw] font-black text-black border-b-[0.18cqw] border-black pb-[0.12cqw] px-[0.25cqw] leading-none">
             {agent.cardNumber}
           </span>
         </div>
@@ -608,92 +611,96 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
 
         {/* Agent Code Text Below Portrait (Text only, no image) */}
         <div className="relative z-20 mt-[0.8cqw] text-center leading-none">
-          <p className="text-[1.15cqw] font-bold text-black tracking-[0.01em]">
+          <p className="text-[1.35cqw] font-black text-black tracking-[0.01em]">
             Código/Code
           </p>
-          <p className="font-mono text-[1.72cqw] font-extrabold tracking-[0.06em] text-[#C81E2B] mt-[0.2cqw]">
+          <p className="font-mono text-[1.82cqw] font-black tracking-[0.06em] text-[#C81E2B] mt-[0.2cqw]">
             {agentCode}
           </p>
         </div>
       </div>
 
       {/* 6. RIGHT COLUMN: BILINGUAL FIELDS (UNIFIED TYPOGRAPHY) + CIVIL ID BOX */}
-      <div className="absolute top-[35.5%] left-[24.8%] right-[4.4%] z-20 space-y-[0.35cqw]">
+      <div className="absolute top-[37.8%] left-[24.8%] right-[4.4%] z-20 space-y-[0.6cqw]">
         {/* NOME / NAME */}
-        <div className="border-b-[0.12cqw] border-black pb-[0.22cqw]">
-          <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight">
+        <div className="flex items-baseline gap-[0.6cqw] truncate">
+          <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
             NOME / NAME:
-          </p>
-          <p className="font-display text-[1.58cqw] font-extrabold text-black uppercase leading-tight mt-[0.1cqw] truncate">
+          </span>
+          <span className="font-display text-[1.58cqw] font-black text-black uppercase truncate">
             {agent.fullName}
-          </p>
+          </span>
         </div>
 
         {/* CATEGORIA / CATEGORY (Patentes) */}
-        <div className="border-b-[0.12cqw] border-black pb-[0.22cqw]">
-          <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight">
+        <div className="flex items-baseline gap-[0.6cqw] truncate">
+          <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
             CATEGORIA / CATEGORY:
-          </p>
-          <p className="font-display text-[1.58cqw] font-extrabold text-black uppercase leading-tight mt-[0.1cqw] truncate">
+          </span>
+          <span className="font-display text-[1.58cqw] font-black text-black uppercase truncate">
             {agentPatente}
-          </p>
+          </span>
         </div>
 
         {/* FUNÇÃO / FUNCTION (Previously displayed in Categoria) */}
-        <div className="border-b-[0.12cqw] border-black pb-[0.22cqw]">
-          <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight">
+        <div className="flex items-baseline gap-[0.6cqw] truncate">
+          <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
             FUNÇÃO / FUNCTION:
-          </p>
-          <p className="font-display text-[1.58cqw] font-extrabold text-black uppercase leading-tight mt-[0.1cqw] truncate">
+          </span>
+          <span className="font-display text-[1.58cqw] font-black text-black uppercase truncate">
             {agent.rankTitle}
-          </p>
+          </span>
         </div>
 
         {/* DATA DE EMISSÃO / VALIDADE */}
         <div className="grid grid-cols-2 gap-[2cqw] pt-[0.02cqw]">
           <div>
-            <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight whitespace-nowrap">
-              DATA DE EMISSÃO / DATE OF ISSUE:
-            </p>
-            <p className="font-display text-[1.58cqw] font-extrabold text-black tabular-nums leading-tight mt-[0.1cqw]">
-              {issueFormatted}
-            </p>
+            <div className="flex flex-col">
+              <span className="text-[1.58cqw] font-black text-black uppercase leading-tight whitespace-nowrap">
+                DATA DE EMISSÃO / DATE OF ISSUE:
+              </span>
+              <span className="font-display text-[1.58cqw] font-black text-black tabular-nums leading-tight mt-[0.1cqw]">
+                {issueFormatted}
+              </span>
+            </div>
           </div>
           <div>
-            <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight whitespace-nowrap">
-              VÁLIDO ATÉ / VALID UNTIL:
-            </p>
-            <p className="font-display text-[1.58cqw] font-extrabold text-black tabular-nums leading-tight mt-[0.1cqw]">
-              {validUntilFormatted}
-            </p>
+            <div className="flex flex-col">
+              <span className="text-[1.58cqw] font-black text-black uppercase leading-tight whitespace-nowrap">
+                VÁLIDO ATÉ / VALID UNTIL:
+              </span>
+              <span className="font-display text-[1.58cqw] font-black text-black tabular-nums leading-tight mt-[0.1cqw]">
+                {validUntilFormatted}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* ROUNDED CIVIL ID BOX */}
-        <div className="rounded-[0.9cqw] border-[0.14cqw] border-black bg-white/15 px-[1.15cqw] py-[0.42cqw]">
-          <div className="grid grid-cols-2 gap-[2cqw]">
-            <div>
-              <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight">
-                BI Nº / ID NO.:
-              </p>
-              <p className="font-display text-[1.58cqw] font-extrabold text-black tabular-nums leading-tight mt-[0.08cqw]">
-                {biNumber}
-              </p>
-            </div>
-            <div>
-              <p className="text-[1.22cqw] font-bold text-black uppercase leading-tight whitespace-nowrap">
-                EMISSÃO DO BI / DATE OF ISSUE:
-              </p>
-              <p className="font-display text-[1.58cqw] font-extrabold text-black tabular-nums leading-tight mt-[0.08cqw]">
-                {biIssueDate}
-              </p>
-            </div>
+        {/* CIVIL ID SECTION (BORDERLESS) */}
+        <div className="space-y-[0.6cqw]">
+          <div className="flex items-baseline gap-[0.6cqw] truncate">
+            <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
+              BI Nº / ID NO.:
+            </span>
+            <span className="font-display text-[1.58cqw] font-black text-black uppercase tabular-nums truncate">
+              {biNumber}
+            </span>
           </div>
-          <div className="mt-[0.28cqw] leading-[1.15]">
-            <p className="text-[1.12cqw] font-bold text-black uppercase tracking-[-0.01em]">
+
+          <div className="flex items-baseline gap-[0.6cqw] truncate">
+            <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
+              EMISSÃO DO BI / DATE OF ISSUE:
+            </span>
+            <span className="font-display text-[1.58cqw] font-black text-black uppercase tabular-nums truncate">
+              {biIssueDate}
+            </span>
+          </div>
+
+          <div className="leading-[1.15] pt-[0.2cqw]">
+            <p className="text-[1.38cqw] font-black text-black uppercase tracking-[-0.01em]">
               ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU
             </p>
-            <p className="text-[0.96cqw] font-bold text-black uppercase">
+            <p className="text-[1.22cqw] font-black text-black uppercase">
               CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU
             </p>
           </div>
@@ -704,7 +711,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
       <div className="absolute left-[4.4%] right-[4.0%] bottom-[4.4%] z-20 flex items-end justify-between gap-[2.0cqw]">
         {/* Assinatura do Titular (below photo area on bottom-left) */}
         <div className="flex-1 min-w-0">
-          <p className="text-[1.12cqw] font-bold text-black uppercase leading-tight whitespace-nowrap truncate">
+          <p className="text-[1.38cqw] font-black text-black uppercase leading-tight whitespace-nowrap truncate">
             ASSINATURA DO TITULAR / HOLDER&apos;S SIGNATURE:
           </p>
           <div className="h-[3.5cqw] border-b-[0.14cqw] border-black flex items-end justify-center pb-[0.02cqw] overflow-visible">
@@ -727,7 +734,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
 
         {/* Assinatura do Comandante-Geral (immediately following on the same line) */}
         <div className="flex-[1.2] min-w-0">
-          <p className="text-[1.12cqw] font-bold text-black uppercase leading-tight whitespace-nowrap truncate">
+          <p className="text-[1.38cqw] font-black text-black uppercase leading-tight whitespace-nowrap truncate">
             ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:
           </p>
           <div className="h-[3.5cqw] border-b-[0.14cqw] border-black flex items-end justify-center pb-[0.14cqw]">
@@ -741,7 +748,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
         </div>
 
         {/* Right End on Same Line: Enlarged QR Code */}
-        <div className="w-[8.6cqw] h-[8.6cqw] flex items-center justify-center shrink-0">
+        <div className="w-[11.8cqw] h-[11.8cqw] flex items-center justify-center shrink-0">
           {qrSrc ? (
             <img
               src={qrSrc}
