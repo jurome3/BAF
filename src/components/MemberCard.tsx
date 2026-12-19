@@ -228,7 +228,12 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
           src={config.frontBg}
           alt=""
           aria-hidden="true"
-          style={{ objectFit: 'fill', objectPosition: 'center', opacity: CARD_LAYER_OPACITY.waves }}
+          style={{
+            objectFit: 'fill',
+            objectPosition: 'center',
+            opacity: CARD_LAYER_OPACITY.waves,
+            filter: 'contrast(1.22) saturate(1.28)',
+          }}
           className="pointer-events-none absolute inset-0 w-full h-full z-0"
         />
       )}
@@ -240,7 +245,10 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
             src={CARD_BG_ROSETTE_URL}
             alt=""
             aria-hidden="true"
-            style={{ opacity: CARD_LAYER_OPACITY.rosette }}
+            style={{
+              opacity: CARD_LAYER_OPACITY.rosette,
+              filter: 'contrast(1.22) saturate(1.28)',
+            }}
             className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center z-0"
           />
           <div
@@ -293,10 +301,10 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
         {/* Institutional Lines inside Left Red Trapezoid below Coat of Arms */}
         {config.showOfficialOverlay && (
           <div className="pointer-events-none absolute left-[1.5px] top-[28.5px] w-[78px] text-center leading-none">
-            <p className="text-[4.8px] font-extrabold tracking-[0.005em] text-white leading-[1.12] uppercase whitespace-nowrap">
+            <p className="card-black-bold text-[4.8px] tracking-[0.005em] text-white leading-[1.12] uppercase whitespace-nowrap">
               REPÚBLICA DA GUINÉ-BISSAU
             </p>
-            <p className="text-[4.45px] font-bold tracking-[0.01em] text-white leading-[1.12] mt-[0.5px] uppercase whitespace-nowrap">
+            <p className="card-black-bold text-[4.45px] tracking-[0.01em] text-white leading-[1.12] mt-[0.5px] uppercase whitespace-nowrap">
               MINISTÉRIO DAS FINANÇAS
             </p>
           </div>
@@ -523,10 +531,10 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
 
             {member.agentCode && (
               <div className="pointer-events-none relative z-20 mt-[2.4px] text-center leading-none">
-                <p className="cr80-k-black text-[4.15px] font-extrabold text-black tracking-[0.01em]">
+                <p className="cr80-k-black card-black-bold text-[4.9px] text-black tracking-[0.01em]">
                   Código/Code
                 </p>
-                <p className="font-mono text-[5.7px] font-extrabold tracking-[0.06em] text-[#C81E2B] mt-[0.55px]">
+                <p className="card-code-black-bold text-[6.5px] tracking-[0.05em] text-[#C81E2B] mt-[0.7px]">
                   {member.agentCode}
                 </p>
               </div>
@@ -534,7 +542,7 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
           </div>
         )}
 
-        {/* 7. Full Name */}
+        {/* 7. Full Name (Inline Black Bold, Borderless) */}
         {config.showFullName && (
           <div
             onPointerDown={(e) => startElementDrag(e, 'fullName')}
@@ -543,27 +551,29 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
               top: `${el.fullName.top}px`,
               width: el.fullName.width ? `${el.fullName.width}px` : undefined,
             }}
-            className={`cr80-k-black absolute border-b-[0.6px] border-black pb-[0.75px] ${getEditableClass(
+            className={`cr80-k-black absolute flex items-baseline gap-[2.1px] truncate ${getEditableClass(
               'fullName'
             )}`}
           >
-            <p className="cr80-k-black text-[4.3px] font-extrabold text-black uppercase leading-tight">
+            <span
+              style={{ fontSize: `${el.fullName.fontSize || 5.75}px`, color: '#000000' }}
+              className="cr80-k-black card-black-bold uppercase leading-tight shrink-0"
+            >
               NOME / NAME:
-            </p>
-            <p
+            </span>
+            <span
               style={{
-                fontFamily: CARD_FONT_STACKS[el.fullName.fontFamily],
-                fontSize: `${el.fullName.fontSize || 5.2}px`,
+                fontSize: `${el.fullName.fontSize || 5.75}px`,
                 color: normalizeInkColor(el.fullName.color),
               }}
-              className="cr80-k-black font-extrabold uppercase leading-tight truncate mt-[0.25px]"
+              className="cr80-k-black card-black-bold uppercase leading-tight truncate"
             >
               {member.fullName}
-            </p>
+            </span>
           </div>
         )}
 
-        {/* 8. Category (Patente) */}
+        {/* 8. Category (Patente — Inline Black Bold, Borderless) */}
         {config.showCategory && (
           <div
             onPointerDown={(e) => startElementDrag(e, 'category')}
@@ -572,27 +582,29 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
               top: `${el.category.top}px`,
               width: el.category.width ? `${el.category.width}px` : undefined,
             }}
-            className={`cr80-k-black absolute border-b-[0.6px] border-black pb-[0.75px] ${getEditableClass(
+            className={`cr80-k-black absolute flex items-baseline gap-[2.1px] truncate ${getEditableClass(
               'category'
             )}`}
           >
-            <p className="cr80-k-black text-[4.3px] font-extrabold text-black uppercase leading-tight">
+            <span
+              style={{ fontSize: `${el.category.fontSize || 5.75}px`, color: '#000000' }}
+              className="cr80-k-black card-black-bold uppercase leading-tight shrink-0"
+            >
               CATEGORIA / CATEGORY:
-            </p>
-            <p
+            </span>
+            <span
               style={{
-                fontFamily: CARD_FONT_STACKS[el.category.fontFamily],
-                fontSize: `${el.category.fontSize || 5.2}px`,
+                fontSize: `${el.category.fontSize || 5.75}px`,
                 color: normalizeInkColor(el.category.color),
               }}
-              className="cr80-k-black font-extrabold uppercase leading-tight truncate mt-[0.25px]"
+              className="cr80-k-black card-black-bold uppercase leading-tight truncate"
             >
               {member.category}
-            </p>
+            </span>
           </div>
         )}
 
-        {/* 9. Rank Title / Function */}
+        {/* 9. Rank Title / Function (Inline Black Bold, Borderless) */}
         {config.showRankTitle && (
           <div
             onPointerDown={(e) => startElementDrag(e, 'rankTitle')}
@@ -601,27 +613,29 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
               top: `${el.rankTitle.top}px`,
               width: el.rankTitle.width ? `${el.rankTitle.width}px` : undefined,
             }}
-            className={`cr80-k-black absolute border-b-[0.6px] border-black pb-[0.75px] ${getEditableClass(
+            className={`cr80-k-black absolute flex items-baseline gap-[2.1px] truncate ${getEditableClass(
               'rankTitle'
             )}`}
           >
-            <p className="cr80-k-black text-[4.3px] font-extrabold text-black uppercase leading-tight">
+            <span
+              style={{ fontSize: `${el.rankTitle.fontSize || 5.75}px`, color: '#000000' }}
+              className="cr80-k-black card-black-bold uppercase leading-tight shrink-0"
+            >
               FUNÇÃO / FUNCTION:
-            </p>
-            <p
+            </span>
+            <span
               style={{
-                fontFamily: CARD_FONT_STACKS[el.rankTitle.fontFamily],
-                fontSize: `${el.rankTitle.fontSize || 5.2}px`,
+                fontSize: `${el.rankTitle.fontSize || 5.75}px`,
                 color: normalizeInkColor(el.rankTitle.color),
               }}
-              className="cr80-k-black font-extrabold uppercase leading-tight truncate mt-[0.25px]"
+              className="cr80-k-black card-black-bold uppercase leading-tight truncate"
             >
               {member.rankTitle || member.departmentLabel || '—'}
-            </p>
+            </span>
           </div>
         )}
 
-        {/* 10. Issue Date, Validity & Rounded Civil ID Box */}
+        {/* 10. Issue Date, Validity & Borderless Inline Civil ID Section */}
         {config.showValidity && (
           <div
             onPointerDown={(e) => startElementDrag(e, 'validity')}
@@ -630,65 +644,61 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
               top: `${el.validity.top}px`,
               width: el.validity.width ? `${el.validity.width}px` : undefined,
             }}
-            className={`cr80-k-black absolute space-y-[1.4px] ${getEditableClass('validity')}`}
+            className={`cr80-k-black absolute space-y-[3.2px] ${getEditableClass('validity')}`}
           >
-            <div className="grid grid-cols-2 gap-[6.5px]">
+            <div className="grid grid-cols-[1.18fr_0.82fr] gap-[4px]">
               <div>
-                <p className="cr80-k-black text-[4.25px] font-extrabold uppercase text-black leading-tight whitespace-nowrap">
+                <p className="cr80-k-black card-black-bold text-[5.55px] uppercase text-black leading-tight whitespace-nowrap">
                   DATA DE EMISSÃO / DATE OF ISSUE:
                 </p>
                 <p
                   style={{
-                    fontFamily: CARD_FONT_STACKS[el.validity.fontFamily],
-                    fontSize: `${el.validity.fontSize || 5.2}px`,
+                    fontSize: `${el.validity.fontSize || 5.75}px`,
                     color: normalizeInkColor(el.validity.color),
                   }}
-                  className="cr80-k-black font-extrabold tabular-nums leading-tight mt-[0.25px]"
+                  className="cr80-k-black card-black-bold tabular-nums leading-tight mt-[0.5px]"
                 >
                   {member.issueDate}
                 </p>
               </div>
               <div>
-                <p className="cr80-k-black text-[4.25px] font-extrabold uppercase text-black leading-tight whitespace-nowrap">
+                <p className="cr80-k-black card-black-bold text-[5.55px] uppercase text-black leading-tight whitespace-nowrap">
                   VÁLIDO ATÉ / VALID UNTIL:
                 </p>
                 <p
                   style={{
-                    fontFamily: CARD_FONT_STACKS[el.validity.fontFamily],
-                    fontSize: `${el.validity.fontSize || 5.2}px`,
+                    fontSize: `${el.validity.fontSize || 5.75}px`,
                     color: normalizeInkColor(el.validity.color),
                   }}
-                  className="cr80-k-black font-extrabold tabular-nums leading-tight mt-[0.25px]"
+                  className="cr80-k-black card-black-bold tabular-nums leading-tight mt-[0.5px]"
                 >
                   {member.validUntil}
                 </p>
               </div>
             </div>
 
-            <div className="cr80-k-black rounded-[3px] border-[0.65px] border-black bg-white/25 print:bg-transparent px-[3.8px] py-[1.4px]">
-              <div className="grid grid-cols-2 gap-[6.5px]">
-                <div>
-                  <p className="cr80-k-black text-[4.25px] font-extrabold uppercase text-black leading-tight">
-                    BI Nº / ID NO.:
-                  </p>
-                  <p className="cr80-k-black font-display text-[5.25px] font-extrabold text-black tabular-nums leading-tight mt-[0.2px]">
-                    {member.biNumber || '—'}
-                  </p>
-                </div>
-                <div>
-                  <p className="cr80-k-black text-[4.25px] font-extrabold uppercase text-black leading-tight whitespace-nowrap">
-                    EMISSÃO DO BI / DATE OF ISSUE:
-                  </p>
-                  <p className="cr80-k-black font-display text-[5.25px] font-extrabold text-black tabular-nums leading-tight mt-[0.2px]">
-                    {member.biIssueDate || '—'}
-                  </p>
-                </div>
+            <div className="space-y-[3.0px]">
+              <div className="flex items-baseline gap-[2.1px] truncate">
+                <span className="cr80-k-black card-black-bold text-[5.75px] uppercase text-black leading-tight shrink-0">
+                  BI Nº / ID NO.:
+                </span>
+                <span className="cr80-k-black card-black-bold text-[5.75px] text-black tabular-nums leading-tight truncate">
+                  {member.biNumber || '—'}
+                </span>
               </div>
-              <div className="mt-[0.8px] leading-[1.14]">
-                <p className="cr80-k-black text-[3.95px] font-extrabold text-black uppercase tracking-[-0.01em]">
+              <div className="flex items-baseline gap-[2.1px] truncate">
+                <span className="cr80-k-black card-black-bold text-[5.75px] uppercase text-black leading-tight shrink-0">
+                  EMISSÃO DO BI / DATE OF ISSUE:
+                </span>
+                <span className="cr80-k-black card-black-bold text-[5.75px] text-black tabular-nums leading-tight truncate">
+                  {member.biIssueDate || '—'}
+                </span>
+              </div>
+              <div className="pt-[0.5px] leading-[1.16]">
+                <p className="cr80-k-black card-black-bold text-[5.1px] text-black uppercase tracking-[-0.015em]">
                   ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU
                 </p>
-                <p className="cr80-k-black text-[3.55px] font-bold text-black uppercase">
+                <p className="cr80-k-black card-black-bold text-[4.65px] text-black uppercase tracking-[-0.01em]">
                   CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU
                 </p>
               </div>
@@ -704,16 +714,16 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
               left: `${el.holderSignature.left}px`,
               top: `${el.holderSignature.top}px`,
               width: `${el.holderSignature.width || 112}px`,
-              height: `${el.holderSignature.height || 22}px`,
+              height: `${el.holderSignature.height || 23}px`,
             }}
             className={`cr80-k-black absolute flex flex-col justify-end ${getEditableClass(
               'holderSignature'
             )}`}
           >
-            <p className="cr80-k-black text-[3.7px] font-extrabold uppercase text-black leading-tight text-center whitespace-nowrap">
+            <p className="cr80-k-black card-black-bold text-[4.3px] tracking-[-0.025em] uppercase text-black leading-tight whitespace-nowrap">
               ASSINATURA DO TITULAR / HOLDER&apos;S SIGNATURE:
             </p>
-            <div className="cr80-k-black flex-1 border-b-[0.65px] border-black flex items-end justify-center pb-[0.3px] overflow-visible bg-transparent">
+            <div className="cr80-k-black flex-1 border-b-[0.7px] border-black flex items-end justify-center pb-[0.3px] overflow-visible bg-transparent">
               {trimmedHolderSig ? (
                 <img
                   src={trimmedHolderSig}
@@ -743,17 +753,17 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
             style={{
               left: `${el.presidentSignature.left}px`,
               top: `${el.presidentSignature.top}px`,
-              width: `${el.presidentSignature.width || 142}px`,
-              height: `${el.presidentSignature.height || 22}px`,
+              width: `${el.presidentSignature.width || 141}px`,
+              height: `${el.presidentSignature.height || 23}px`,
             }}
             className={`cr80-k-black absolute flex flex-col justify-end ${getEditableClass(
               'presidentSignature'
             )}`}
           >
-            <p className="cr80-k-black text-[3.6px] font-extrabold uppercase text-black leading-tight text-center whitespace-nowrap">
+            <p className="cr80-k-black card-black-bold text-[4.3px] tracking-[-0.025em] uppercase text-black leading-tight whitespace-nowrap">
               ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:
             </p>
-            <div className="cr80-k-black relative flex-1 border-b-[0.65px] border-black flex items-end justify-center pb-[0.5px] overflow-visible bg-transparent">
+            <div className="cr80-k-black relative flex-1 border-b-[0.7px] border-black flex items-end justify-center pb-[0.5px] overflow-visible bg-transparent">
               {config.presidentSignatureUrl ? (
                 <img
                   src={config.presidentSignatureUrl}
@@ -785,26 +795,27 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
           />
         )}
 
-        {/* 13. Official QR Code via qrcode.react */}
+        {/* 13. Official High-Contrast Scannable QR Code with White Quiet Zone */}
         {config.showQrCode && (
           <div
             onPointerDown={(e) => startElementDrag(e, 'qrCode')}
             style={{
               left: `${el.qrCode.left}px`,
               top: `${el.qrCode.top}px`,
-              width: `${el.qrCode.width || 28}px`,
-              height: `${el.qrCode.height || 28}px`,
+              width: `${el.qrCode.width || 37.5}px`,
+              height: `${el.qrCode.height || 37.5}px`,
             }}
-            className={`absolute flex items-center justify-center bg-transparent ${getEditableClass(
+            className={`absolute flex items-center justify-center bg-white rounded-[1.2px] p-[1px] ${getEditableClass(
               'qrCode'
             )}`}
           >
             <QRCodeSVG
               value={verifyUrl}
-              size={Math.max(20, el.qrCode.width || 28)}
-              bgColor="transparent"
+              size={Math.max(28, el.qrCode.width || 37.5)}
+              bgColor="#FFFFFF"
               fgColor={normalizeInkColor(el.qrCode.color)}
               level="M"
+              includeMargin
               style={{ width: '100%', height: '100%' }}
             />
           </div>
@@ -840,7 +851,12 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
           src={config.backBg}
           alt=""
           aria-hidden="true"
-          style={{ objectFit: 'fill', objectPosition: 'center', opacity: CARD_LAYER_OPACITY.waves }}
+          style={{
+            objectFit: 'fill',
+            objectPosition: 'center',
+            opacity: CARD_LAYER_OPACITY.waves,
+            filter: 'contrast(1.22) saturate(1.28)',
+          }}
           className="pointer-events-none absolute inset-0 w-full h-full z-0"
         />
       )}
@@ -851,7 +867,10 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
             src={CARD_BG_ROSETTE_URL}
             alt=""
             aria-hidden="true"
-            style={{ opacity: CARD_LAYER_OPACITY.rosette }}
+            style={{
+              opacity: CARD_LAYER_OPACITY.rosette,
+              filter: 'contrast(1.22) saturate(1.28)',
+            }}
             className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center z-0"
           />
           <div
@@ -900,10 +919,10 @@ const MemberCardComponent: React.FC<MemberCardProps> = ({
               className="w-[24.4px] h-[19.5px] object-contain"
             />
           )}
-          <p className="text-[4.8px] font-extrabold tracking-[0.005em] text-white leading-[1.12] mt-[0.8px] uppercase whitespace-nowrap">
+          <p className="card-black-bold text-[4.8px] tracking-[0.005em] text-white leading-[1.12] mt-[0.8px] uppercase whitespace-nowrap">
             REPÚBLICA DA GUINÉ-BISSAU
           </p>
-          <p className="text-[4.45px] font-bold tracking-[0.01em] text-white leading-[1.12] uppercase whitespace-nowrap">
+          <p className="card-black-bold text-[4.45px] tracking-[0.01em] text-white leading-[1.12] uppercase whitespace-nowrap">
             MINISTÉRIO DAS FINANÇAS
           </p>
         </div>

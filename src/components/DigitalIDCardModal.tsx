@@ -183,9 +183,10 @@ export const DigitalIDCardModal: React.FC<DigitalIDCardModalProps> = ({
     import('qrcode')
       .then((QRCode) =>
         QRCode.toDataURL(verifyLink, {
-          width: 240,
-          margin: 0,
-          color: { dark: '#0B1324', light: '#00000000' },
+          width: 360,
+          margin: 1,
+          errorCorrectionLevel: 'M',
+          color: { dark: '#000000', light: '#FFFFFF' },
         })
       )
       .then((url) => {

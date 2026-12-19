@@ -401,8 +401,9 @@ export async function renderOfficialCardToCanvas(
   const QRCode = await import('qrcode');
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
     width: 360,
-    margin: 0,
-    color: { dark: '#000000', light: '#00000000' },
+    margin: 1,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#000000', light: '#FFFFFF' },
   });
 
   const transparentPhotoSrc = agent.photoUrl
@@ -420,18 +421,20 @@ export async function renderOfficialCardToCanvas(
     loadImg(qrDataUrl),
   ]);
 
-  // Base white + Separate Guilloché Waves + Right Rosette Watermark
+  // Base white + Vivid Guilloché Waves + Right Rosette Watermark
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, W, H);
   if (wavesImg) {
     ctx.save();
     ctx.globalAlpha = CARD_LAYER_OPACITY.waves;
+    ctx.filter = 'contrast(122%) saturate(128%)';
     drawCoverImage(ctx, wavesImg, 0, 0, W, H, 'center', 1.032, 0.5, 0.1);
     ctx.restore();
   }
   if (rosetteImg) {
     ctx.save();
     ctx.globalAlpha = CARD_LAYER_OPACITY.rosette;
+    ctx.filter = 'contrast(122%) saturate(128%)';
     drawCoverImage(ctx, rosetteImg, 0, 0, W, H, 'center');
     ctx.restore();
   }
@@ -943,134 +946,96 @@ export async function renderOfficialCardToCanvas(
     ctx.restore();
   }
 
-  // Agent Code Text Below Portrait (Text only, no image)
+  // Agent Code Text Below Portrait (Black Bold)
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = '#000000';
-  ctx.font = '700 13.5px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Código/Code', px + pw / 2, 511);
+  ctx.font = '900 17.5px "Montserrat", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Código/Code', px + pw / 2, 513);
   ctx.fillStyle = '#C81E2B';
-  ctx.font = '800 20px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-  ctx.fillText(agentCode, px + pw / 2, 534);
+  ctx.font = '800 23.5px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
+  ctx.fillText(agentCode, px + pw / 2, 538);
   ctx.restore();
 
-  // Right Column Structured Fields (x=290..1119) — UNIFIED TYPOGRAPHY
+  // Right Column Structured Fields (x=290..1119) — UNIFIED INLINE BLACK BOLD TYPOGRAPHY (BORDERLESS)
   const rx = 290;
   const rEnd = W - 51;
-
-  // NOME / NAME
-  ctx.fillStyle = '#000000';
-  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('NOME / NAME:', rx, 246);
-  ctx.fillStyle = '#000000';
-  ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(agent.fullName.toUpperCase(), rx, 267, rEnd - rx);
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(rx, 276);
-  ctx.lineTo(rEnd, 276);
-  ctx.stroke();
-
-  // CATEGORIA / CATEGORY (Patentes)
-  ctx.fillStyle = '#000000';
-  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('CATEGORIA / CATEGORY:', rx, 293);
-  ctx.fillStyle = '#000000';
-  ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(agentPatente.toUpperCase(), rx, 314, rEnd - rx);
-  ctx.beginPath();
-  ctx.moveTo(rx, 323);
-  ctx.lineTo(rEnd, 323);
-  ctx.stroke();
-
-  // FUNÇÃO / FUNCTION (Cargo)
-  ctx.fillStyle = '#000000';
-  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('FUNÇÃO / FUNCTION:', rx, 340);
-  ctx.fillStyle = '#000000';
-  ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(agent.rankTitle.toUpperCase(), rx, 361, rEnd - rx);
-  ctx.beginPath();
-  ctx.moveTo(rx, 370);
-  ctx.lineTo(rEnd, 370);
-  ctx.stroke();
-
-  // Issue & Valid Until (Unified font sizes)
-  ctx.fillStyle = '#000000';
-  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('DATA DE EMISSÃO / DATE OF ISSUE:', rx, 388);
-  ctx.fillText('VÁLIDO ATÉ / VALID UNTIL:', 715, 388);
+  const maxFieldW = rEnd - rx;
+  const heavyFont = '900 20.8px "Montserrat", "Plus Jakarta Sans", sans-serif';
 
   ctx.fillStyle = '#000000';
-  ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(issueFormatted, rx, 409);
-  ctx.fillText(validUntilFormatted, 715, 409);
+  ctx.font = heavyFont;
+  ctx.fillText(`NOME / NAME: ${agent.fullName.toUpperCase()}`, rx, 264, maxFieldW);
+  ctx.fillText(`CATEGORIA / CATEGORY: ${agentPatente.toUpperCase()}`, rx, 297, maxFieldW);
+  ctx.fillText(`FUNÇÃO / FUNCTION: ${agent.rankTitle.toUpperCase()}`, rx, 330, maxFieldW);
 
-  // Rounded BI Box (y=421..505 — 16px clear above QR code)
-  drawRoundedRectPath(ctx, rx, 421, rEnd - rx, 84, 11);
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
+  // Issue & Valid Until (Two columns, Black Bold)
+  const col2X = 768;
+  ctx.font = '900 20px "Montserrat", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('DATA DE EMISSÃO / DATE OF ISSUE:', rx, 366, col2X - rx - 14);
+  ctx.fillText('VÁLIDO ATÉ / VALID UNTIL:', col2X, 366, rEnd - col2X);
 
+  ctx.font = heavyFont;
+  ctx.fillText(issueFormatted, rx, 391);
+  ctx.fillText(validUntilFormatted, col2X, 391);
+
+  // Civil ID Inline Rows (Borderless, aligned with Nome/Categoria/Função)
+  ctx.font = heavyFont;
+  ctx.fillText(`BI Nº / ID NO.: ${biNumber}`, rx, 426, maxFieldW);
+  ctx.fillText(`EMISSÃO DO BI / DATE OF ISSUE: ${biIssueDate}`, rx, 459, maxFieldW);
+
+  ctx.font = '900 18.4px "Montserrat", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU', rx, 488, maxFieldW - 115);
+  ctx.font = '900 16.8px "Montserrat", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU', rx, 510, maxFieldW - 115);
+
+  // Bottom Unified Row: Titular Signature (left) + Comandante-Geral Signature + Enlarged Scannable QR Code (right)
   ctx.fillStyle = '#000000';
-  ctx.font = '700 14.3px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('BI Nº / ID NO.:', rx + 14, 441);
-  ctx.fillText('EMISSÃO DO BI / DATE OF ISSUE:', 715, 441);
-
-  ctx.fillStyle = '#000000';
-  ctx.font = '800 18.5px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(biNumber, rx + 14, 462);
-  ctx.fillText(biIssueDate, 715, 462);
-
-  ctx.font = '700 13.1px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU', rx + 14, 483);
-  ctx.fillStyle = '#000000';
-  ctx.font = '700 11.2px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU', rx + 14, 497);
-
-  // Bottom Unified Row: Titular Signature (left) + Comandante-Geral Signature + Enlarged QR Code (right)
-  ctx.fillStyle = '#000000';
-  ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText("ASSINATURA DO TITULAR / HOLDER'S SIGNATURE:", 51, 562, 420);
+  ctx.font = '900 15.5px "Montserrat", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText("ASSINATURA DO TITULAR / HOLDER'S SIGNATURE:", 42, 562, 418);
 
   if (sigImg) {
-    ctx.drawImage(sigImg, 55, 567, 210, 40);
+    ctx.drawImage(sigImg, 48, 567, 210, 40);
   } else {
     ctx.fillStyle = '#000000';
     ctx.font = '600 30px "Dancing Script", cursive';
-    ctx.fillText(agent.fullName, 55, 602, 410);
+    ctx.fillText(agent.fullName, 48, 602, 406);
   }
 
   ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(51, 611);
-  ctx.lineTo(471, 611);
+  ctx.moveTo(42, 611);
+  ctx.lineTo(460, 611);
   ctx.stroke();
 
   // Comandante-Geral Signature
   ctx.fillStyle = '#000000';
-  ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:', 495, 562, 500);
+  ctx.font = '900 15.5px "Montserrat", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:', 482, 562, 492);
 
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = '#000000';
   ctx.font = '600 29px "Dancing Script", cursive';
-  ctx.fillText('O Comandante-Geral', 747, 602, 420);
+  ctx.fillText('O Comandante-Geral', 728, 602, 420);
   ctx.restore();
 
   ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(495, 611);
-  ctx.lineTo(995, 611);
+  ctx.moveTo(482, 611);
+  ctx.lineTo(974, 611);
   ctx.stroke();
 
-  // Bottom-Right Enlarged QR Code
+  // Bottom-Right Enlarged QR Code with Pure White Quiet Zone
   if (qrImg) {
-    ctx.drawImage(qrImg, 1022, 521, 101, 101);
+    ctx.save();
+    ctx.fillStyle = '#FFFFFF';
+    drawRoundedRectPath(ctx, 992, 490, 136, 136, 6);
+    ctx.fill();
+    ctx.drawImage(qrImg, 996, 494, 128, 128);
+    ctx.restore();
   }
 
   // Treated Official Commander Stamp (100% Visibility) Over Right Side of Commander Signature
@@ -1537,12 +1502,14 @@ async function buildCR80BackgroundDataUrl(
     if (bgImg) {
       ctx.save();
       ctx.globalAlpha = CARD_LAYER_OPACITY.waves;
+      ctx.filter = 'contrast(122%) saturate(128%)';
       ctx.drawImage(bgImg, 0, 0, W, H);
       ctx.restore();
     }
     if (rosetteImg) {
       ctx.save();
       ctx.globalAlpha = CARD_LAYER_OPACITY.rosette;
+      ctx.filter = 'contrast(122%) saturate(128%)';
       drawCoverImage(ctx, rosetteImg, 0, 0, W, H, 'center');
       ctx.restore();
     }
@@ -2206,17 +2173,17 @@ async function renderCR80VectorPdfPage(
       const codeTop = el.photo.top + ph + 2.4;
       doc.setTextColor(0, 0, 0);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(4.15 * PX_TO_PT);
-      doc.text('Código/Code', cx, mmY(codeTop + 3.6), { align: 'center' });
+      doc.setFontSize(4.9 * PX_TO_PT);
+      doc.text('Código/Code', cx, mmY(codeTop + 4.2), { align: 'center' });
       doc.setTextColor(200, 30, 43);
       doc.setFont('courier', 'bold');
-      doc.setFontSize(5.7 * PX_TO_PT);
-      doc.text(member.agentCode, cx, mmY(codeTop + 9.2), { align: 'center' });
+      doc.setFontSize(6.5 * PX_TO_PT);
+      doc.text(member.agentCode, cx, mmY(codeTop + 10.6), { align: 'center' });
     }
   }
 
-  // Helper for underlined vector field
-  const drawField = (
+  // Helper for inline borderless bold vector field (ATTRIBUTE: VALUE)
+  const drawInlineField = (
     leftPx: number,
     topPx: number,
     widthPx: number,
@@ -2226,90 +2193,110 @@ async function renderCR80VectorPdfPage(
   ) => {
     doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(4.3 * PX_TO_PT);
-    doc.text(label, mmX(leftPx), mmY(topPx + 3.7));
     drawFittedVectorText(
       doc,
-      value.toUpperCase(),
+      `${label} ${value.toUpperCase()}`,
       mmX(leftPx),
-      mmY(topPx + 9.8),
+      mmY(topPx + 5.4),
       mmSize(widthPx),
       fontPt,
       'left'
     );
-    doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(mmSize(0.6));
-    doc.line(mmX(leftPx), mmY(topPx + 11.4), mmX(leftPx + widthPx), mmY(topPx + 11.4));
   };
 
   if (config.showFullName) {
-    drawField(
+    drawInlineField(
       el.fullName.left,
       el.fullName.top,
       el.fullName.width || 230.8,
       'NOME / NAME:',
       member.fullName,
-      (el.fullName.fontSize || 5.2) * PX_TO_PT
+      (el.fullName.fontSize || 5.75) * PX_TO_PT
     );
   }
   if (config.showCategory) {
-    drawField(
+    drawInlineField(
       el.category.left,
       el.category.top,
       el.category.width || 230.8,
       'CATEGORIA / CATEGORY:',
       member.category,
-      (el.category.fontSize || 5.2) * PX_TO_PT
+      (el.category.fontSize || 5.75) * PX_TO_PT
     );
   }
   if (config.showRankTitle) {
-    drawField(
+    drawInlineField(
       el.rankTitle.left,
       el.rankTitle.top,
       el.rankTitle.width || 230.8,
       'FUNÇÃO / FUNCTION:',
       member.rankTitle || member.departmentLabel || '—',
-      (el.rankTitle.fontSize || 5.2) * PX_TO_PT
+      (el.rankTitle.fontSize || 5.75) * PX_TO_PT
     );
   }
 
-  // Validity & Civil ID Box (pure #000000 vector)
+  // Validity & Borderless Inline Civil ID Section (pure #000000 vector)
   if (config.showValidity) {
     const vx = el.validity.left;
     const vy = el.validity.top;
     const vw = el.validity.width || 230.8;
-    const col2X = vx + (vw - 6.5) / 2 + 6.5;
+    const col2X = vx + vw * 0.58;
+    const fieldPt = (el.validity.fontSize || 5.75) * PX_TO_PT;
 
     doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(4.25 * PX_TO_PT);
-    doc.text('DATA DE EMISSÃO / DATE OF ISSUE:', mmX(vx), mmY(vy + 3.6));
-    doc.text('VÁLIDO ATÉ / VALID UNTIL:', mmX(col2X), mmY(vy + 3.6));
+    drawFittedVectorText(
+      doc,
+      'DATA DE EMISSÃO / DATE OF ISSUE:',
+      mmX(vx),
+      mmY(vy + 4.8),
+      mmSize(col2X - vx - 4),
+      5.55 * PX_TO_PT,
+      'left'
+    );
+    drawFittedVectorText(
+      doc,
+      'VÁLIDO ATÉ / VALID UNTIL:',
+      mmX(col2X),
+      mmY(vy + 4.8),
+      mmSize(vx + vw - col2X),
+      5.55 * PX_TO_PT,
+      'left'
+    );
 
-    doc.setFontSize((el.validity.fontSize || 5.2) * PX_TO_PT);
-    doc.text(member.issueDate, mmX(vx), mmY(vy + 9.2));
-    doc.text(member.validUntil, mmX(col2X), mmY(vy + 9.2));
+    doc.setFontSize(fieldPt);
+    doc.text(member.issueDate, mmX(vx), mmY(vy + 11.4));
+    doc.text(member.validUntil, mmX(col2X), mmY(vy + 11.4));
 
-    const boxTop = vy + 12.2;
-    const boxH = 21.0;
-    doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(mmSize(0.65));
-    doc.roundedRect(mmX(vx), mmY(boxTop), mmSize(vw), mmSize(boxH), mmSize(3), mmSize(3), 'S');
+    drawInlineField(vx, vy + 17.5, vw, 'BI Nº / ID NO.:', member.biNumber || '—', fieldPt);
+    drawInlineField(
+      vx,
+      vy + 27.5,
+      vw,
+      'EMISSÃO DO BI / DATE OF ISSUE:',
+      member.biIssueDate || '—',
+      fieldPt
+    );
 
-    const padX = vx + 3.8;
-    const col2BoxX = vx + 3.8 + (vw - 7.6 - 6.5) / 2 + 6.5;
-    doc.setFontSize(4.25 * PX_TO_PT);
-    doc.text('BI Nº / ID NO.:', mmX(padX), mmY(boxTop + 5.2));
-    doc.text('EMISSÃO DO BI / DATE OF ISSUE:', mmX(col2BoxX), mmY(boxTop + 5.2));
-
-    doc.setFontSize(5.25 * PX_TO_PT);
-    doc.text(member.biNumber || '—', mmX(padX), mmY(boxTop + 10.8));
-    doc.text(member.biIssueDate || '—', mmX(col2BoxX), mmY(boxTop + 10.8));
-
-    doc.setFontSize(3.95 * PX_TO_PT);
-    doc.text('ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU', mmX(padX), mmY(boxTop + 15.6));
-    doc.setFontSize(3.55 * PX_TO_PT);
-    doc.text('CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU', mmX(padX), mmY(boxTop + 19.3));
+    const archiveMaxW = mmSize(vw - 38);
+    drawFittedVectorText(
+      doc,
+      'ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU',
+      mmX(vx),
+      mmY(vy + 39.2),
+      archiveMaxW,
+      5.1 * PX_TO_PT,
+      'left'
+    );
+    drawFittedVectorText(
+      doc,
+      'CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU',
+      mmX(vx),
+      mmY(vy + 45.2),
+      archiveMaxW,
+      4.65 * PX_TO_PT,
+      'left'
+    );
   }
 
   // Holder Signature
@@ -2317,17 +2304,22 @@ async function renderCR80VectorPdfPage(
     const sx = el.holderSignature.left;
     const sy = el.holderSignature.top;
     const sw = el.holderSignature.width || 112;
-    const sh = el.holderSignature.height || 22;
+    const sh = el.holderSignature.height || 23;
 
     doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(3.7 * PX_TO_PT);
-    doc.text("ASSINATURA DO TITULAR / HOLDER'S SIGNATURE:", mmX(sx + sw / 2), mmY(sy + 3.2), {
-      align: 'center',
-    });
+    drawFittedVectorText(
+      doc,
+      "ASSINATURA DO TITULAR / HOLDER'S SIGNATURE:",
+      mmX(sx + sw / 2),
+      mmY(sy + 3.6),
+      mmSize(sw),
+      4.3 * PX_TO_PT,
+      'center'
+    );
 
-    const sigBoxTop = sy + 4.0;
-    const sigBoxH = sh - 4.0;
+    const sigBoxTop = sy + 4.4;
+    const sigBoxH = sh - 4.4;
     if (sigImg) {
       const ratio = sigImg.width / Math.max(1, sigImg.height);
       const maxH = mmSize(sigBoxH - 1.2);
@@ -2358,7 +2350,7 @@ async function renderCR80VectorPdfPage(
     }
 
     doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(mmSize(0.65));
+    doc.setLineWidth(mmSize(0.7));
     doc.line(mmX(sx), mmY(sy + sh), mmX(sx + sw), mmY(sy + sh));
   }
 
@@ -2366,21 +2358,23 @@ async function renderCR80VectorPdfPage(
   if (config.showPresidentSignature) {
     const px = el.presidentSignature.left;
     const py = el.presidentSignature.top;
-    const pw = el.presidentSignature.width || 142;
-    const ph = el.presidentSignature.height || 22;
+    const pw = el.presidentSignature.width || 141;
+    const ph = el.presidentSignature.height || 23;
 
     doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(3.6 * PX_TO_PT);
-    doc.text(
+    drawFittedVectorText(
+      doc,
       'ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:',
       mmX(px + pw / 2),
-      mmY(py + 3.1),
-      { align: 'center' }
+      mmY(py + 3.6),
+      mmSize(pw),
+      4.3 * PX_TO_PT,
+      'center'
     );
 
-    const sigBoxTop = py + 4.0;
-    const sigBoxH = ph - 4.0;
+    const sigBoxTop = py + 4.4;
+    const sigBoxH = ph - 4.4;
     if (presSigImg && config.presidentSignatureUrl) {
       const presSigPng = imageElementToPngDataUrl(presSigImg, 2);
       if (presSigPng) {
@@ -2414,7 +2408,7 @@ async function renderCR80VectorPdfPage(
     }
 
     doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(mmSize(0.65));
+    doc.setLineWidth(mmSize(0.7));
     doc.line(mmX(px), mmY(py + ph), mmX(px + pw), mmY(py + ph));
   }
 
@@ -2426,21 +2420,34 @@ async function renderCR80VectorPdfPage(
     doc.addImage(getRotatedStampDataUrl(stampImg), 'PNG', stampX, stampY, stampSize, stampSize);
   }
 
-  // Vector Pure #000000 QR Code
+  // Enlarged Vector Pure #000000 QR Code on Crisp White Quiet Zone (Guaranteed Physical Scan)
   if (config.showQrCode) {
     const QRCode = await import('qrcode');
     const symbol = QRCode.create(verifyUrl, { errorCorrectionLevel: 'M' });
     const count = symbol.modules.size;
-    const qrSizeMm = mmSize(el.qrCode.width || 28);
+    const qrOuterMm = mmSize(el.qrCode.width || 37.5);
     const qrX = mmX(el.qrCode.left);
     const qrY = mmY(el.qrCode.top);
-    const modMm = qrSizeMm / count;
+    const quietMm = Math.max(0.55, qrOuterMm * 0.06);
+    const qrInnerMm = qrOuterMm - quietMm * 2;
+    const modMm = qrInnerMm / count;
+
+    // White quiet zone backing so guilloché lines never interfere with scanner
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(qrX, qrY, qrOuterMm, qrOuterMm, 0.4, 0.4, 'F');
+
     const [r, g, b] = hexToRgbTuple(normalizeInkColor(el.qrCode.color));
     doc.setFillColor(r, g, b);
     for (let row = 0; row < count; row++) {
       for (let col = 0; col < count; col++) {
         if (symbol.modules.get(row, col)) {
-          doc.rect(qrX + col * modMm, qrY + row * modMm, modMm + 0.015, modMm + 0.015, 'F');
+          doc.rect(
+            qrX + quietMm + col * modMm,
+            qrY + quietMm + row * modMm,
+            modMm + 0.015,
+            modMm + 0.015,
+            'F'
+          );
         }
       }
     }

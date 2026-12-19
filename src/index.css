@@ -35,6 +35,21 @@
   }
 }
 
+/* Heavy Black Bold typography for PVC ID cards (matches Nº / NO. BAF header weight) */
+.card-black-bold {
+  font-family: "Montserrat", "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 900;
+  -webkit-text-stroke: 0.022em currentColor;
+  paint-order: stroke fill;
+}
+
+.card-code-black-bold {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-weight: 800;
+  -webkit-text-stroke: 0.032em currentColor;
+  paint-order: stroke fill;
+}
+
 /* Unified institutional warm parchment grid background */
 .baf-canvas-bg {
   background-color: #F8F4EA;

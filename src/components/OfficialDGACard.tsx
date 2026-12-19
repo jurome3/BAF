@@ -188,10 +188,10 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
     import('qrcode')
       .then((QRCode) =>
         QRCode.toDataURL(verifyUrl, {
-          width: 320,
+          width: 360,
           margin: 1,
-          errorCorrectionLevel: 'H',
-          color: { dark: '#000000', light: '#00000000' },
+          errorCorrectionLevel: 'M',
+          color: { dark: '#000000', light: '#FFFFFF' },
         })
       )
       .then((url) => {
@@ -238,7 +238,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
             opacity: CARD_LAYER_OPACITY.waves,
             transform: 'scale(1.032)',
             transformOrigin: '10% 50%',
-            filter: 'contrast-125 saturate-125',
+            filter: 'contrast(1.22) saturate(1.28)',
           }}
           className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
         />
@@ -246,7 +246,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
           src={CARD_BG_ROSETTE_URL}
           alt=""
           aria-hidden="true"
-          style={{ opacity: CARD_LAYER_OPACITY.rosette, filter: 'contrast-125 saturate-125' }}
+          style={{ opacity: CARD_LAYER_OPACITY.rosette, filter: 'contrast(1.22) saturate(1.28)' }}
           className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
         />
         <div
@@ -290,10 +290,10 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
             alt="Brasão da República da Guiné-Bissau"
             className="w-[7.5cqw] h-[6.0cqw] object-contain"
           />
-          <p className="text-[1.47cqw] font-extrabold tracking-[0.005em] text-white leading-[1.12] mt-[0.25cqw] uppercase whitespace-nowrap">
+          <p className="card-black-bold text-[1.47cqw] tracking-[0.005em] text-white leading-[1.12] mt-[0.25cqw] uppercase whitespace-nowrap">
             REPÚBLICA DA GUINÉ-BISSAU
           </p>
-          <p className="text-[1.37cqw] font-bold tracking-[0.01em] text-white/95 leading-[1.12] mt-[0.08cqw] uppercase whitespace-nowrap">
+          <p className="card-black-bold text-[1.37cqw] tracking-[0.01em] text-white leading-[1.12] mt-[0.08cqw] uppercase whitespace-nowrap">
             MINISTÉRIO DAS FINANÇAS
           </p>
         </div>
@@ -393,7 +393,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
           opacity: CARD_LAYER_OPACITY.waves,
           transform: 'scale(1.032)',
           transformOrigin: '10% 50%',
-          filter: 'contrast-125 saturate-125',
+          filter: 'contrast(1.22) saturate(1.28)',
         }}
         className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
       />
@@ -401,7 +401,7 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
         src={CARD_BG_ROSETTE_URL}
         alt=""
         aria-hidden="true"
-        style={{ opacity: CARD_LAYER_OPACITY.rosette, filter: 'contrast-125 saturate-125' }}
+        style={{ opacity: CARD_LAYER_OPACITY.rosette, filter: 'contrast(1.22) saturate(1.28)' }}
         className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
       />
       <div
@@ -460,10 +460,10 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
           alt="Brasão da República da Guiné-Bissau"
           className="w-[7.9cqw] h-[6.3cqw] object-contain"
         />
-        <p className="text-[1.47cqw] font-black tracking-[0.005em] text-white leading-[1.12] mt-[0.25cqw] uppercase whitespace-nowrap">
+        <p className="card-black-bold text-[1.47cqw] tracking-[0.005em] text-white leading-[1.12] mt-[0.25cqw] uppercase whitespace-nowrap">
           REPÚBLICA DA GUINÉ-BISSAU
         </p>
-        <p className="text-[1.37cqw] font-black tracking-[0.01em] text-white/95 leading-[1.12] mt-[0.08cqw] uppercase whitespace-nowrap">
+        <p className="card-black-bold text-[1.37cqw] tracking-[0.01em] text-white leading-[1.12] mt-[0.08cqw] uppercase whitespace-nowrap">
           MINISTÉRIO DAS FINANÇAS
         </p>
       </div>
@@ -610,111 +610,107 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
         </div>
 
         {/* Agent Code Text Below Portrait (Text only, no image) */}
-        <div className="relative z-20 mt-[0.8cqw] text-center leading-none">
-          <p className="text-[1.35cqw] font-black text-black tracking-[0.01em]">
+        <div className="relative z-20 mt-[0.75cqw] text-center leading-none">
+          <p className="card-black-bold text-[1.52cqw] text-black tracking-[0.01em]">
             Código/Code
           </p>
-          <p className="font-mono text-[1.82cqw] font-black tracking-[0.06em] text-[#C81E2B] mt-[0.2cqw]">
+          <p className="card-code-black-bold text-[2.02cqw] tracking-[0.05em] text-[#C81E2B] mt-[0.25cqw]">
             {agentCode}
           </p>
         </div>
       </div>
 
-      {/* 6. RIGHT COLUMN: BILINGUAL FIELDS (UNIFIED TYPOGRAPHY) + CIVIL ID BOX */}
-      <div className="absolute top-[37.8%] left-[24.8%] right-[4.4%] z-20 space-y-[0.6cqw]">
+      {/* 6. RIGHT COLUMN: BILINGUAL FIELDS (UNIFIED BLACK BOLD TYPOGRAPHY) + CIVIL ID SECTION */}
+      <div className="absolute top-[37.2%] left-[24.8%] right-[4.4%] z-20 space-y-[0.72cqw]">
         {/* NOME / NAME */}
-        <div className="flex items-baseline gap-[0.6cqw] truncate">
-          <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
+        <div className="flex items-baseline gap-[0.65cqw] truncate">
+          <span className="card-black-bold text-[1.78cqw] text-black uppercase shrink-0">
             NOME / NAME:
           </span>
-          <span className="font-display text-[1.58cqw] font-black text-black uppercase truncate">
+          <span className="card-black-bold text-[1.78cqw] text-black uppercase truncate">
             {agent.fullName}
           </span>
         </div>
 
         {/* CATEGORIA / CATEGORY (Patentes) */}
-        <div className="flex items-baseline gap-[0.6cqw] truncate">
-          <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
+        <div className="flex items-baseline gap-[0.65cqw] truncate">
+          <span className="card-black-bold text-[1.78cqw] text-black uppercase shrink-0">
             CATEGORIA / CATEGORY:
           </span>
-          <span className="font-display text-[1.58cqw] font-black text-black uppercase truncate">
+          <span className="card-black-bold text-[1.78cqw] text-black uppercase truncate">
             {agentPatente}
           </span>
         </div>
 
-        {/* FUNÇÃO / FUNCTION (Previously displayed in Categoria) */}
-        <div className="flex items-baseline gap-[0.6cqw] truncate">
-          <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
+        {/* FUNÇÃO / FUNCTION */}
+        <div className="flex items-baseline gap-[0.65cqw] truncate">
+          <span className="card-black-bold text-[1.78cqw] text-black uppercase shrink-0">
             FUNÇÃO / FUNCTION:
           </span>
-          <span className="font-display text-[1.58cqw] font-black text-black uppercase truncate">
+          <span className="card-black-bold text-[1.78cqw] text-black uppercase truncate">
             {agent.rankTitle}
           </span>
         </div>
 
         {/* DATA DE EMISSÃO / VALIDADE */}
-        <div className="grid grid-cols-2 gap-[2cqw] pt-[0.02cqw]">
-          <div>
-            <div className="flex flex-col">
-              <span className="text-[1.58cqw] font-black text-black uppercase leading-tight whitespace-nowrap">
-                DATA DE EMISSÃO / DATE OF ISSUE:
-              </span>
-              <span className="font-display text-[1.58cqw] font-black text-black tabular-nums leading-tight mt-[0.1cqw]">
-                {issueFormatted}
-              </span>
-            </div>
+        <div className="grid grid-cols-[1.18fr_0.82fr] gap-[1.2cqw] pt-[0.05cqw]">
+          <div className="flex flex-col">
+            <span className="card-black-bold text-[1.72cqw] text-black uppercase leading-tight whitespace-nowrap">
+              DATA DE EMISSÃO / DATE OF ISSUE:
+            </span>
+            <span className="card-black-bold text-[1.78cqw] text-black tabular-nums leading-tight mt-[0.15cqw]">
+              {issueFormatted}
+            </span>
           </div>
-          <div>
-            <div className="flex flex-col">
-              <span className="text-[1.58cqw] font-black text-black uppercase leading-tight whitespace-nowrap">
-                VÁLIDO ATÉ / VALID UNTIL:
-              </span>
-              <span className="font-display text-[1.58cqw] font-black text-black tabular-nums leading-tight mt-[0.1cqw]">
-                {validUntilFormatted}
-              </span>
-            </div>
+          <div className="flex flex-col">
+            <span className="card-black-bold text-[1.72cqw] text-black uppercase leading-tight whitespace-nowrap">
+              VÁLIDO ATÉ / VALID UNTIL:
+            </span>
+            <span className="card-black-bold text-[1.78cqw] text-black tabular-nums leading-tight mt-[0.15cqw]">
+              {validUntilFormatted}
+            </span>
           </div>
         </div>
 
-        {/* CIVIL ID SECTION (BORDERLESS) */}
-        <div className="space-y-[0.6cqw]">
-          <div className="flex items-baseline gap-[0.6cqw] truncate">
-            <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
+        {/* CIVIL ID SECTION (BORDERLESS, INLINE WITH ABOVE ROWS) */}
+        <div className="space-y-[0.72cqw]">
+          <div className="flex items-baseline gap-[0.65cqw] truncate">
+            <span className="card-black-bold text-[1.78cqw] text-black uppercase shrink-0">
               BI Nº / ID NO.:
             </span>
-            <span className="font-display text-[1.58cqw] font-black text-black uppercase tabular-nums truncate">
+            <span className="card-black-bold text-[1.78cqw] text-black uppercase tabular-nums truncate">
               {biNumber}
             </span>
           </div>
 
-          <div className="flex items-baseline gap-[0.6cqw] truncate">
-            <span className="text-[1.58cqw] font-black text-black uppercase shrink-0">
+          <div className="flex items-baseline gap-[0.65cqw] truncate">
+            <span className="card-black-bold text-[1.78cqw] text-black uppercase shrink-0">
               EMISSÃO DO BI / DATE OF ISSUE:
             </span>
-            <span className="font-display text-[1.58cqw] font-black text-black uppercase tabular-nums truncate">
+            <span className="card-black-bold text-[1.78cqw] text-black uppercase tabular-nums truncate">
               {biIssueDate}
             </span>
           </div>
 
-          <div className="leading-[1.15] pt-[0.2cqw]">
-            <p className="text-[1.38cqw] font-black text-black uppercase tracking-[-0.01em]">
+          <div className="leading-[1.18] pt-[0.15cqw]">
+            <p className="card-black-bold text-[1.58cqw] text-black uppercase tracking-[-0.015em]">
               ARQUIVO DE IDENTIFICAÇÃO CIVIL DA GUINÉ-BISSAU
             </p>
-            <p className="text-[1.22cqw] font-black text-black uppercase">
+            <p className="card-black-bold text-[1.44cqw] text-black uppercase tracking-[-0.01em]">
               CIVIL IDENTIFICATION ARCHIVE OF GUINEA-BISSAU
             </p>
           </div>
         </div>
       </div>
 
-      {/* 7. UNIFIED BOTTOM ROW: TITULAR SIGNATURE (LEFT) + COMANDANTE-GERAL SIGNATURE + ENLARGED QR CODE (BOTTOM RIGHT) */}
-      <div className="absolute left-[4.4%] right-[4.0%] bottom-[4.4%] z-20 flex items-end justify-between gap-[2.0cqw]">
-        {/* Assinatura do Titular (below photo area on bottom-left) */}
-        <div className="flex-1 min-w-0">
-          <p className="text-[1.38cqw] font-black text-black uppercase leading-tight whitespace-nowrap truncate">
+      {/* 7. UNIFIED BOTTOM ROW: TITULAR SIGNATURE (LEFT) + COMANDANTE-GERAL SIGNATURE + ENLARGED SCANNABLE QR CODE */}
+      <div className="absolute left-[3.6%] right-[3.4%] bottom-[4.2%] z-20 flex items-end justify-between gap-[1.35cqw]">
+        {/* Assinatura do Titular */}
+        <div className="flex-[43] min-w-0">
+          <p className="card-black-bold text-[1.34cqw] tracking-[-0.025em] text-black uppercase leading-tight whitespace-nowrap">
             ASSINATURA DO TITULAR / HOLDER&apos;S SIGNATURE:
           </p>
-          <div className="h-[3.5cqw] border-b-[0.14cqw] border-black flex items-end justify-center pb-[0.02cqw] overflow-visible">
+          <div className="h-[3.5cqw] border-b-[0.16cqw] border-black flex items-end justify-center pb-[0.02cqw] overflow-visible">
             {trimmedSignature ? (
               <img
                 src={trimmedSignature}
@@ -732,12 +728,12 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
           </div>
         </div>
 
-        {/* Assinatura do Comandante-Geral (immediately following on the same line) */}
-        <div className="flex-[1.2] min-w-0">
-          <p className="text-[1.38cqw] font-black text-black uppercase leading-tight whitespace-nowrap truncate">
+        {/* Assinatura do Comandante-Geral */}
+        <div className="flex-[51] min-w-0">
+          <p className="card-black-bold text-[1.34cqw] tracking-[-0.025em] text-black uppercase leading-tight whitespace-nowrap">
             ASSINATURA DO COMANDANTE-GERAL / COMMANDER-GENERAL:
           </p>
-          <div className="h-[3.5cqw] border-b-[0.14cqw] border-black flex items-end justify-center pb-[0.14cqw]">
+          <div className="h-[3.5cqw] border-b-[0.16cqw] border-black flex items-end justify-center pb-[0.14cqw]">
             <span
               style={{ fontFamily: 'var(--font-signature)' }}
               className="text-[2.55cqw] leading-none text-black truncate"
@@ -747,8 +743,8 @@ export const OfficialDGACard: React.FC<OfficialDGACardProps> = ({
           </div>
         </div>
 
-        {/* Right End on Same Line: Enlarged QR Code */}
-        <div className="w-[11.8cqw] h-[11.8cqw] flex items-center justify-center shrink-0">
+        {/* Right End on Same Line: High-Contrast Enlarged QR Code with White Quiet Zone */}
+        <div className="w-[11.6cqw] h-[11.6cqw] bg-white rounded-[0.35cqw] p-[0.25cqw] flex items-center justify-center shrink-0">
           {qrSrc ? (
             <img
               src={qrSrc}
